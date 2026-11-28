@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Repositories\Contracts\AgentRepository;
 use App\Repositories\Contracts\ProjectRepository;
+use Illuminate\Support\Arr;
 
 trait FormatsTasks
 {
@@ -38,7 +39,7 @@ trait FormatsTasks
             'project' => $task->project->name ?? null,
             'agent' => $task->agent?->name,
             'agent_id' => $task->agent_id,
-            'created_by' => $task->creator,
+            'created_by' => Arr::only($task->creator, ['type', 'name']),
             'title' => $task->title,
             'type' => $task->type->value,
             'description' => $task->description,

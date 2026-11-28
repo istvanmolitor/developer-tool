@@ -4,10 +4,12 @@ use App\Enums\PromptRunStatus;
 use App\Enums\TaskStatus;
 use App\Jobs\RunClaudePrompt;
 use App\Models\Agent;
+use App\Models\AgentContext;
 use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\TaskService;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -87,4 +89,60 @@ test('running a task requires authentication', function () {
 
     $this->post(route('projects.tasks.run', ['project' => 'alpha', 'task' => $task->id]))
         ->assertRedirect(route('login'));
+});
+
+test('a task runs in a context of its own, apart from the user chat with the same agent', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $agent = Agent::factory()->create();
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::Todo,
+    ]);
+
+    // The user's own chat with the agent on the same project.
+    $chat = AgentContext::current($this->alpha, $agent, $user);
+
+    $this->actingAs($user)
+        ->post(route('projects.tasks.run', ['project' => 'alpha', 'task' => $task->id]))
+        ->assertRedirect();
+
+    $context = PromptRun::sole()->agentContext;
+
+    expect($context->id)->not->toBe($chat->id)
+        ->and($context->task_id)->toBe($task->id)
+        ->and($context->agent_id)->toBe($agent->id)
+        ->and($context->project_id)->toBe($this->alpha->id)
+        ->and($context->user_id)->toBe($user->id);
+
+    // The chat goes on in its own context, never in the task's.
+    expect(AgentContext::current($this->alpha, $agent, $user)->id)->toBe($chat->id);
+});
+
+test('running the same task again continues its context, another agent gets a fresh one', function () {
+    Queue::fake();
+
+    $agent = Agent::factory()->create();
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::Todo,
+    ]);
+
+    $first = app(TaskService::class)->run($task);
+    $second = app(TaskService::class)->run($task->refresh());
+
+    expect($second->agent_context_id)->toBe($first->agent_context_id);
+
+    // Handed on to another agent, the task starts that agent off with a clean session.
+    $other = Agent::factory()->create();
+    $task->forceFill(['agent_id' => $other->id])->save();
+
+    $third = app(TaskService::class)->run($task->refresh());
+
+    expect($third->agent_context_id)->not->toBe($first->agent_context_id)
+        ->and($third->agentContext->task_id)->toBe($task->id)
+        ->and($third->agentContext->agent_id)->toBe($other->id);
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from "@inertiajs/vue3";
-import { ArrowLeft, Bot, Pencil, Play, ScrollText, User, Zap } from "@lucide/vue";
+import { ArrowLeft, Pencil, Play, ScrollText, Zap } from "@lucide/vue";
+import AgentAvatar from "@/components/AgentAvatar.vue";
 import Heading from "@/components/Heading.vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,11 @@ import type { TaskComment } from "./TaskComments.vue";
 
 type Project = { id: number; name: string; path: string };
 
-type Creator = { type: "user" | "agent" | null; name: string | null };
+type Creator = {
+    type: "user" | "agent" | null;
+    name: string | null;
+    avatar_url: string | null;
+};
 
 type Task = {
     id: number;
@@ -36,7 +41,7 @@ type Task = {
     due_date: string | null;
     created_at: string | null;
     updated_at: string | null;
-    agent: { id: number; name: string } | null;
+    agent: { id: number; name: string; avatar_url: string | null } | null;
     creator: Creator;
 };
 
@@ -215,9 +220,13 @@ function run(): void {
                             <Badge
                                 v-if="task.agent"
                                 variant="secondary"
-                                class="gap-1"
+                                class="gap-1.5 py-0.5 pr-2 pl-0.5"
                             >
-                                <Bot class="size-3" />
+                                <AgentAvatar
+                                    :name="task.agent.name"
+                                    :src="task.agent.avatar_url"
+                                    class="size-5 text-[0.625rem]"
+                                />
                                 {{ task.agent.name }}
                             </Badge>
                             <span v-else class="text-muted-foreground"
@@ -229,13 +238,13 @@ function run(): void {
                             <Badge
                                 v-if="task.creator.type"
                                 variant="outline"
-                                class="gap-1"
+                                class="gap-1.5 py-0.5 pr-2 pl-0.5"
                             >
-                                <Bot
-                                    v-if="task.creator.type === 'agent'"
-                                    class="size-3"
+                                <AgentAvatar
+                                    :name="task.creator.name ?? 'Ismeretlen'"
+                                    :src="task.creator.avatar_url"
+                                    class="size-5 text-[0.625rem]"
                                 />
-                                <User v-else class="size-3" />
                                 {{ task.creator.name ?? "Ismeretlen" }}
                             </Badge>
                             <span v-else class="text-muted-foreground"

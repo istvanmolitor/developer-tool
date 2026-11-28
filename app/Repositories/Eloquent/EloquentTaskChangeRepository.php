@@ -21,7 +21,11 @@ class EloquentTaskChangeRepository extends EloquentRepository implements TaskCha
     {
         return $this->newQuery()
             ->whereHas('task', fn ($query) => $query->whereBelongsTo($project))
-            ->with(['task:id,title', 'user:id,name', 'agent:id,name'])
+            ->with([
+                'task:id,title',
+                'user:id,name,avatar_path,updated_at',
+                'agent:id,name,avatar_path,updated_at',
+            ])
             ->latest('id')
             ->paginate($perPage);
     }

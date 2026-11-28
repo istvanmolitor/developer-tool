@@ -21,6 +21,7 @@ class AgentContextFactory extends Factory
         return [
             'project_id' => Project::factory(),
             'agent_id' => null,
+            'task_id' => null,
             'user_id' => null,
             'session_id' => null,
         ];

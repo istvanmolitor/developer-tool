@@ -26,7 +26,7 @@ test('a task created from the web UI records the logged-in user as its creator',
     $task = Task::sole();
     expect($task->created_by_user_id)->toBe($user->id)
         ->and($task->created_by_agent_id)->toBeNull()
-        ->and($task->creator)->toBe(['type' => 'user', 'name' => $user->name]);
+        ->and($task->creator)->toBe(['type' => 'user', 'name' => $user->name, 'avatar_url' => null]);
 });
 
 test('a task created through the mcp by an agent run records the agent as its creator', function () {
@@ -42,7 +42,7 @@ test('a task created through the mcp by an agent run records the agent as its cr
     $task = Task::sole();
     expect($task->created_by_agent_id)->toBe($agent->id)
         ->and($task->created_by_user_id)->toBeNull()
-        ->and($task->creator)->toBe(['type' => 'agent', 'name' => 'backend']);
+        ->and($task->creator)->toBe(['type' => 'agent', 'name' => 'backend', 'avatar_url' => null]);
 });
 
 test('a task created through the mcp outside an agent run has no creator', function () {
@@ -54,11 +54,11 @@ test('a task created through the mcp outside an agent run has no creator', funct
     $task = Task::sole();
     expect($task->created_by_user_id)->toBeNull()
         ->and($task->created_by_agent_id)->toBeNull()
-        ->and($task->creator)->toBe(['type' => null, 'name' => null]);
+        ->and($task->creator)->toBe(['type' => null, 'name' => null, 'avatar_url' => null]);
 });
 
 test('the task detail page exposes the creator', function () {
-    $user = User::factory()->create(['name' => 'Kovács Anna']);
+    $user = User::factory()->create(['name' => 'Kovács Anna', 'avatar_path' => 'avatars/1.png']);
     $task = Task::factory()->for($this->project)->create([
         'created_by_user_id' => $user->id,
     ]);
@@ -69,5 +69,18 @@ test('the task detail page exposes the creator', function () {
         ->assertInertia(fn ($page) => $page
             ->where('task.creator.type', 'user')
             ->where('task.creator.name', 'Kovács Anna')
+            ->where('task.creator.avatar_url', $user->avatar_url)
+        );
+});
+
+test('the task detail page exposes the assigned agent picture', function () {
+    $agent = Agent::factory()->create(['avatar_path' => 'agents/1.png']);
+    $task = Task::factory()->for($this->project)->for($agent)->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('projects.tasks.show', ['alpha', $task]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('task.agent.avatar_url', $agent->avatar_url)
         );
 });

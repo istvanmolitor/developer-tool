@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { Link } from "@inertiajs/vue3";
-import { ArrowRight, Bot, User } from "@lucide/vue";
+import { ArrowRight, Bot } from "@lucide/vue";
+import AgentAvatar from "@/components/AgentAvatar.vue";
 import projects from "@/routes/projects";
 
 export type TaskChangeEntry = {
     id: number;
     created_at: string | null;
     task: { id: number; title: string } | null;
-    actor: { type: "user" | "agent" | null; name: string | null };
+    actor: {
+        type: "user" | "agent" | null;
+        name: string | null;
+        avatar_url: string | null;
+    };
     changes: {
         field: string;
         label: string;
@@ -46,10 +51,20 @@ function actorName(actor: TaskChangeEntry["actor"]): string {
                 class="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground"
             >
                 <span
-                    class="flex items-center gap-1 font-medium text-foreground"
+                    class="flex items-center gap-2 font-medium text-foreground"
                 >
-                    <Bot v-if="entry.actor.type === 'agent'" class="size-4" />
-                    <User v-else class="size-4" />
+                    <AgentAvatar
+                        v-if="entry.actor.type !== null"
+                        :name="actorName(entry.actor)"
+                        :src="entry.actor.avatar_url"
+                        class="size-6 shrink-0 text-[10px]"
+                    />
+                    <span
+                        v-else
+                        class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted"
+                    >
+                        <Bot class="size-3.5 text-muted-foreground" />
+                    </span>
                     {{ actorName(entry.actor) }}
                 </span>
                 <span>{{ formatDateTime(entry.created_at) }}</span>

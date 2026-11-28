@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A `claude -p` conversation: the project it runs in, the agent it runs as and
  * the user who talks to it. Its runs continue the same claude session.
+ *
+ * A context bound to a task is that task's own conversation: the work the system
+ * hands the agent runs apart from the chats the user has with the same agent.
  */
 class AgentContext extends Model
 {
@@ -26,6 +29,7 @@ class AgentContext extends Model
     protected $fillable = [
         'project_id',
         'agent_id',
+        'task_id',
         'user_id',
         'session_id',
     ];
@@ -43,12 +47,43 @@ class AgentContext extends Model
     }
 
     /**
+     * Start a new context for a task: the agent works on it in a claude session of
+     * its own, separate from the chats the user has with that agent.
+     */
+    public static function startForTask(Task $task, Agent $agent, ?User $user = null): self
+    {
+        return self::create([
+            'project_id' => $task->project_id,
+            'agent_id' => $agent->id,
+            'task_id' => $task->id,
+            'user_id' => $user?->id,
+        ]);
+    }
+
+    /**
+     * The context a run of the given task continues: the task's latest conversation
+     * with this agent, or a new one when the task was never handed to it. Handing the
+     * task on to another agent therefore starts that agent off with a clean session.
+     */
+    public static function forTask(Task $task, Agent $agent, ?User $user = null): self
+    {
+        return self::query()
+            ->where('task_id', $task->id)
+            ->where('agent_id', $agent->id)
+            ->latest('id')
+            ->first()
+            ?? self::startForTask($task, $agent, $user);
+    }
+
+    /**
      * The context a chat of the given project, agent and user continues: their latest
-     * context, or a new one when they have none yet.
+     * context, or a new one when they have none yet. Task contexts are left out: a
+     * chat never continues a task's conversation.
      */
     public static function current(Project $project, ?Agent $agent, User $user): self
     {
         return self::query()
+            ->whereNull('task_id')
             ->where('project_id', $project->id)
             ->where('agent_id', $agent?->id)
             ->where('user_id', $user->id)
@@ -59,7 +94,8 @@ class AgentContext extends Model
 
     /**
      * Start a new context for the given user with this context's project and agent,
-     * so the chat goes on in a fresh claude session.
+     * so the chat goes on in a fresh claude session. The new one is a chat context:
+     * it stays unbound to a task even when started from a task's conversation.
      */
     public function startNew(User $user): self
     {
@@ -88,6 +124,16 @@ class AgentContext extends Model
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class);
+    }
+
+    /**
+     * The task the context works on, when it is a task's conversation and not a chat.
+     *
+     * @return BelongsTo<Task, $this>
+     */
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
     }
 
     /**

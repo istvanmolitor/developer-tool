@@ -93,11 +93,18 @@ class TaskController extends Controller
         return Inertia::render('Projects/Tasks/Show', [
             'project' => $project,
             'task' => $task
-                ->load('agent:id,name', 'createdByUser:id,name', 'createdByAgent:id,name')
+                ->load(
+                    'agent:id,name,avatar_path,updated_at',
+                    'createdByUser:id,name,avatar_path,updated_at',
+                    'createdByAgent:id,name,avatar_path,updated_at',
+                )
                 ->append('creator'),
             'types' => $this->typeOptions(),
             'history' => $formatter->format(
-                $task->taskChanges()->with(['user:id,name', 'agent:id,name'])->get()
+                $task->taskChanges()->with([
+                    'user:id,name,avatar_path,updated_at',
+                    'agent:id,name,avatar_path,updated_at',
+                ])->get()
             ),
             'comments' => $task->comments()
                 ->with(['user:id,name', 'agent:id,name'])

@@ -246,3 +246,25 @@ test('without a limit the dashboard still reports what was spent', function () {
             ->where('costStats.daily.limit', null),
         );
 });
+
+test('a task conversation stays out of the chat: not listed, not resumable', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $project = Project::factory()->create();
+    $agent = Agent::factory()->create();
+    $task = Task::factory()->create(['project_id' => $project->id, 'agent_id' => $agent->id]);
+
+    $taskContext = AgentContext::startForTask($task, $agent, $user);
+    PromptRun::factory()->completed()->create(['agent_context_id' => $taskContext->id, 'prompt' => 'Task work']);
+
+    $this->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->has('chat.recent_contexts', 0));
+
+    // Asking for it by id does not open it either; the chat falls back to its own.
+    $this->get(route('dashboard', ['context' => $taskContext->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('chat.context_chosen', false)
+            ->where('chat.context', null)
+        );
+});

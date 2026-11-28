@@ -40,7 +40,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Agent|null $agent
  * @property-read User|null $createdByUser
  * @property-read Agent|null $createdByAgent
- * @property-read array{type: 'user'|'agent'|null, name: string|null} $creator
+ * @property-read array{type: 'user'|'agent'|null, name: string|null, avatar_url: string|null} $creator
+ * @property-read Collection<int, AgentContext> $agentContexts
  * @property-read Collection<int, TaskChange> $taskChanges
  * @property-read Collection<int, TaskComment> $comments
  */
@@ -122,25 +123,44 @@ class Task extends Model implements Searchable
      * Display-ready creator: a user, an agent, or neither (legacy rows).
      * The createdByUser and createdByAgent relations should be eager loaded.
      *
-     * @return Attribute<array{type: 'user'|'agent'|null, name: string|null}, never>
+     * @return Attribute<array{type: 'user'|'agent'|null, name: string|null, avatar_url: string|null}, never>
      */
     protected function creator(): Attribute
     {
         return Attribute::get(fn (): array => match (true) {
-            $this->created_by_user_id !== null => ['type' => 'user', 'name' => $this->createdByUser?->name],
-            $this->created_by_agent_id !== null => ['type' => 'agent', 'name' => $this->createdByAgent?->name],
-            default => ['type' => null, 'name' => null],
+            $this->created_by_user_id !== null => [
+                'type' => 'user',
+                'name' => $this->createdByUser?->name,
+                'avatar_url' => $this->createdByUser?->avatar_url,
+            ],
+            $this->created_by_agent_id !== null => [
+                'type' => 'agent',
+                'name' => $this->createdByAgent?->name,
+                'avatar_url' => $this->createdByAgent?->avatar_url,
+            ],
+            default => ['type' => null, 'name' => null, 'avatar_url' => null],
         });
     }
 
     /**
-     * The task's change log (status, priority, type, assignee, due date), newest first.
+     * The conversations the task's agents work on it in — one claude session per
+     * agent the task was handed to, kept apart from the users' chats.
+     *
+     * @return HasMany<AgentContext, $this>
+     */
+    public function agentContexts(): HasMany
+    {
+        return $this->hasMany(AgentContext::class);
+    }
+
+    /**
+     * The task's change log (status, priority, type, assignee, due date), oldest first.
      *
      * @return HasMany<TaskChange, $this>
      */
     public function taskChanges(): HasMany
     {
-        return $this->hasMany(TaskChange::class)->latest('id');
+        return $this->hasMany(TaskChange::class)->oldest('id');
     }
 
     /**

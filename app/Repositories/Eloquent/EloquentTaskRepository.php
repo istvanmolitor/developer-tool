@@ -43,8 +43,8 @@ class EloquentTaskRepository extends EloquentRepository implements TaskRepositor
                 'agent',
                 'comments.user:id,name',
                 'comments.agent:id,name',
-                'taskChanges.user:id,name',
-                'taskChanges.agent:id,name',
+                'taskChanges.user:id,name,avatar_path,updated_at',
+                'taskChanges.agent:id,name,avatar_path,updated_at',
                 'attachments.project',
                 'attachments.tasks:id',
             ])

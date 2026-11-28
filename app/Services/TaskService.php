@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\TaskStatus;
 use App\Jobs\RunClaudePrompt;
 use App\Mcp\Servers\TaskServer;
+use App\Models\AgentContext;
 use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\Task;
@@ -164,6 +165,11 @@ class TaskService
      * Az opcionális user ahhoz köti a futást, aki elindította (pl. aki a Futtatás
      * gombra kattintott); az automatikus indítás null-t hagy.
      *
+     * A futás a feladat saját kontextusában indul ({@see AgentContext::forTask()}),
+     * tehát külön claude-munkamenetben a felhasználó chatjeitől; ugyanannak a
+     * feladatnak az újraindítása ugyanazt a beszélgetést folytatja, másik agentnek
+     * átadva viszont tiszta lappal indul.
+     *
      * @throws RuntimeException ha a feladatnak nincs projektje vagy hozzárendelt agentje.
      */
     public function run(Task $task, ?User $user = null): PromptRun
@@ -175,7 +181,12 @@ class TaskService
             throw new RuntimeException("A(z) #{$task->id} feladatnak nincs projektje vagy hozzárendelt agentje.");
         }
 
-        $run = $this->runner->queueAgent($project, $agent, $this->prompts->build($project, $task), $user);
+        // A feladat a saját kontextusában (külön claude-munkamenetben) fut, nem a
+        // felhasználó és az agent beszélgetésében; újraindításkor ugyanott folytatódik.
+        $run = $this->runner->queueInContext(
+            AgentContext::forTask($task, $agent, $user),
+            $this->prompts->build($project, $task),
+        );
 
         $this->tasks->update($task, ['status' => TaskStatus::InProgress]);
 

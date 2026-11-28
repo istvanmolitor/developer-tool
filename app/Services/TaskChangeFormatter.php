@@ -38,7 +38,7 @@ class TaskChangeFormatter
      *     id: int,
      *     created_at: string|null,
      *     task: array{id: int, title: string}|null,
-     *     actor: array{type: 'user'|'agent'|null, name: string|null},
+     *     actor: array{type: 'user'|'agent'|null, name: string|null, avatar_url: string|null},
      *     changes: list<array{field: string, label: string, old: string|null, new: string|null}>
      * }>
      */
@@ -75,19 +75,27 @@ class TaskChangeFormatter
     }
 
     /**
-     * @return array{type: 'user'|'agent'|null, name: string|null}
+     * @return array{type: 'user'|'agent'|null, name: string|null, avatar_url: string|null}
      */
     private function actor(TaskChange $entry): array
     {
         if ($entry->user_id !== null) {
-            return ['type' => 'user', 'name' => $entry->user?->name];
+            return [
+                'type' => 'user',
+                'name' => $entry->user?->name,
+                'avatar_url' => $entry->user?->avatar_url,
+            ];
         }
 
         if ($entry->agent_id !== null) {
-            return ['type' => 'agent', 'name' => $entry->agent?->name];
+            return [
+                'type' => 'agent',
+                'name' => $entry->agent?->name,
+                'avatar_url' => $entry->agent?->avatar_url,
+            ];
         }
 
-        return ['type' => null, 'name' => null];
+        return ['type' => null, 'name' => null, 'avatar_url' => null];
     }
 
     /**

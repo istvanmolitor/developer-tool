@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\User;
 use App\Repositories\Contracts\AgentContextRepository;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -20,9 +21,20 @@ class EloquentAgentContextRepository extends EloquentRepository implements Agent
         return AgentContext::class;
     }
 
+    /**
+     * The chat conversations: contexts not bound to a task. A task's own
+     * conversation never shows up in a chat list, nor does a chat continue it.
+     *
+     * @return Builder<AgentContext>
+     */
+    private function chatQuery(): Builder
+    {
+        return $this->newQuery()->whereNull('task_id');
+    }
+
     public function findForUser(User $user, int|string $id, array $columns = ['*']): ?AgentContext
     {
-        return $this->newQuery()
+        return $this->chatQuery()
             ->where('user_id', $user->id)
             ->whereNotNull('project_id')
             ->find($id, $columns);
@@ -30,7 +42,7 @@ class EloquentAgentContextRepository extends EloquentRepository implements Agent
 
     public function currentForUser(Project $project, ?Agent $agent, User $user, array $columns = ['*']): ?AgentContext
     {
-        return $this->newQuery()
+        return $this->chatQuery()
             ->where('project_id', $project->id)
             ->where('agent_id', $agent?->id)
             ->where('user_id', $user->id)
@@ -40,7 +52,7 @@ class EloquentAgentContextRepository extends EloquentRepository implements Agent
 
     public function recentForUser(User $user, int $limit): Collection
     {
-        return $this->newQuery()
+        return $this->chatQuery()
             ->where('user_id', $user->id)
             ->whereHas('project')
             ->whereHas('promptRuns')
@@ -63,6 +75,7 @@ class EloquentAgentContextRepository extends EloquentRepository implements Agent
         return $this->newQuery()
             ->whereIn('id', $agent->agentContexts()
                 ->selectRaw('max(id)')
+                ->whereNull('task_id')
                 ->where('user_id', $user->id)
                 ->whereNotNull('project_id')
                 ->groupBy('project_id'))
@@ -74,6 +87,7 @@ class EloquentAgentContextRepository extends EloquentRepository implements Agent
         return $this->newQuery()
             ->whereIn('id', $project->agentContexts()
                 ->selectRaw('max(id)')
+                ->whereNull('task_id')
                 ->where('user_id', $user->id)
                 ->groupBy('agent_id'))
             ->get(['id', 'agent_id', 'session_id', 'created_at']);
@@ -81,7 +95,7 @@ class EloquentAgentContextRepository extends EloquentRepository implements Agent
 
     public function findOwnedInProject(User $user, Project $project, int|string $id): AgentContext
     {
-        return $this->newQuery()
+        return $this->chatQuery()
             ->where('user_id', $user->id)
             ->where('project_id', $project->id)
             ->findOrFail((int) $id);

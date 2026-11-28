@@ -101,7 +101,8 @@ test('the project change log lists the changes with labels', function () {
             ->component('Projects/TaskChanges/Index')
             ->has('entries', 1)
             ->where('entries.0.task.id', $this->task->id)
-            ->where('entries.0.actor', ['type' => 'agent', 'name' => 'backend'])
+            ->where('entries.0.actor.type', 'agent')
+            ->where('entries.0.actor.name', 'backend')
             ->where('entries.0.changes.0', [
                 'field' => 'status',
                 'label' => 'Státusz',
@@ -124,8 +125,45 @@ test('the task page shows the task history', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('history', 1)
-            ->where('history.0.actor', ['type' => 'user', 'name' => 'Kati'])
+            ->where('history.0.actor.type', 'user')
+            ->where('history.0.actor.name', 'Kati')
             ->where('history.0.changes.0.old', 'Alacsony'),
+        );
+});
+
+test('the task history is in chronological order', function () {
+    $first = TaskChange::factory()->create([
+        'task_id' => $this->task->id,
+        'changes' => ['status' => ['old' => 'todo', 'new' => 'in_progress']],
+    ]);
+    $second = TaskChange::factory()->create([
+        'task_id' => $this->task->id,
+        'changes' => ['status' => ['old' => 'in_progress', 'new' => 'done']],
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('projects.tasks.show', ['alpha', $this->task]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('history', 2)
+            ->where('history.0.id', $first->id)
+            ->where('history.1.id', $second->id),
+        );
+});
+
+test('the change log carries the actor picture', function () {
+    $agent = Agent::factory()->create(['name' => 'backend', 'avatar_path' => 'agents/1.png']);
+    TaskChange::factory()->create([
+        'task_id' => $this->task->id,
+        'agent_id' => $agent->id,
+        'changes' => ['status' => ['old' => 'todo', 'new' => 'done']],
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('projects.tasks.show', ['alpha', $this->task]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('history.0.actor.avatar_url', $agent->avatar_url),
         );
 });
 
