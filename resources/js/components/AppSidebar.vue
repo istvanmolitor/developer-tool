@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
-    AtSign,
     BookOpen,
     Bot,
     FolderKanban,
     LayoutGrid,
     ListTodo,
-    Mail,
     Settings,
-    Terminal,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -27,9 +24,6 @@ import {
 import agents from '@/routes/agents';
 import { edit as appSettings } from '@/routes/app-settings';
 import { dashboard } from '@/routes';
-import mailAddresses from '@/routes/mail-addresses';
-import mailboxes from '@/routes/mailboxes';
-import { index as promptRuns } from '@/routes/prompt-runs';
 import projects from '@/routes/projects';
 import tasks from '@/routes/tasks';
 import documents from '@/routes/projects/documents';
@@ -55,21 +49,6 @@ const mainNavItems: NavItem[] = [
         title: 'Agentek',
         href: agents.index(),
         icon: Bot,
-    },
-    {
-        title: 'Postafiókok',
-        href: mailboxes.index(),
-        icon: Mail,
-    },
-    {
-        title: 'E-mail címek',
-        href: mailAddresses.index(),
-        icon: AtSign,
-    },
-    {
-        title: 'Prompt sor',
-        href: promptRuns(),
-        icon: Terminal,
     },
 ];
 

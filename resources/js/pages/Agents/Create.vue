@@ -40,7 +40,8 @@ function submit(): void {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <Heading
             title="Új agent"
-            description="Új szerepkör: profilkép, név, modell, eszközök és system prompt."
+            description="Az agent egy szerepkör, amely a rábízott promptokat és feladatokat
+                a saját modelljével, eszközeivel és utasításai szerint futtatja le."
         />
 
         <AgentForm

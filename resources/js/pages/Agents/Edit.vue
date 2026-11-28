@@ -55,7 +55,8 @@ function submit(): void {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <Heading
             :title="`${agent.name} szerkesztése`"
-            description="Az agent adatai, eszközei és system promptja."
+            description="Módosítsd, milyen modellel, eszközökkel és utasítások szerint
+                dolgozzon ez az agent a rábízott promptokon és feladatokon."
         />
 
         <AgentForm

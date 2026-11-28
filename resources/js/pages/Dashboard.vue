@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, usePoll } from "@inertiajs/vue3";
-import { Clock, Info, ListTodo, Loader2, Wallet } from "@lucide/vue";
+import {
+    Clock,
+    Info,
+    ListTodo,
+    Loader2,
+    Terminal,
+    Wallet,
+} from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DashboardChat from "@/components/DashboardChat.vue";
 import type { DashboardChatData } from "@/components/DashboardChat.vue";
@@ -16,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { dashboard } from "@/routes";
 import { edit as appSettings } from "@/routes/app-settings";
+import { index as promptRuns } from "@/routes/prompt-runs";
 import tasks from "@/routes/tasks";
 
 type CostWindow = {
@@ -125,6 +133,20 @@ function elapsed(since: string | null): string {
             class="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:col-span-1 xl:min-h-0 xl:overflow-y-auto"
         >
             <Card>
+                <CardHeader>
+                    <CardTitle class="flex items-center gap-2 text-base">
+                        <Terminal class="size-4" />
+                        <Link :href="promptRuns().url" class="hover:underline">
+                            Prompt sor
+                        </Link>
+                        <span
+                            v-if="promptQueue.queued_count > 0"
+                            class="text-xs font-normal text-muted-foreground"
+                        >
+                            {{ promptQueue.queued_count }} várakozik
+                        </span>
+                    </CardTitle>
+                </CardHeader>
                 <CardContent class="flex flex-col gap-2">
                     <div
                         v-if="promptQueue.running.length === 0"

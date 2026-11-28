@@ -1,13 +1,9 @@
 ---
 name: backend-developer
-title: Backend fejlesztő
-description: >-
-  Backend fejlesztő agent (Laravel / PHP). Controllereket, modelleket, form
-  request-eket, service-eket, jobokat, policy-ket, parancsokat ír és módosít a
-  meglévő konvenciók szerint. Lefuttatja a releváns teszteket és a Pint/PHPStan
-  ellenőrzést. Backend logika a fókusz, nem a Vue/frontend réteg.
-tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages
+title: 'Backend fejlesztő'
+description: 'Backend fejlesztő agent (Laravel / PHP). Controllereket, modelleket, form request-eket, service-eket, jobokat, policy-ket, parancsokat ír és módosít a meglévő konvenciók szerint. Lefuttatja a releváns teszteket és a Pint/PHPStan ellenőrzést. Backend logika a fókusz, nem a Vue/frontend réteg.'
 model: sonnet
+tools: 'Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages'
 ---
 
 # Backend fejlesztő — Laravel / PHP megvalósítás

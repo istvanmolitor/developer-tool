@@ -2,6 +2,7 @@
 import { Head, Link, router } from "@inertiajs/vue3";
 import {
     Bot,
+    Mail,
     MessageSquare,
     Pencil,
     Plus,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import agentRoutes from "@/routes/agents";
+import mailboxes from "@/routes/mailboxes";
 
 type Agent = {
     id: number;
@@ -87,6 +89,12 @@ function syncAgents(): void {
                         :class="{ 'animate-spin': syncing }"
                     />
                     Szinkron
+                </Button>
+                <Button variant="outline" as-child>
+                    <Link :href="mailboxes.index().url">
+                        <Mail class="size-4" />
+                        Postafiókok
+                    </Link>
                 </Button>
                 <Button as-child>
                     <Link :href="agentRoutes.create().url">
