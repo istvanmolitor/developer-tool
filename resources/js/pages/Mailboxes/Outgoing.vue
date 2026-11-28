@@ -25,6 +25,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useConfirm } from '@/composables/useConfirm';
 import { useListFilters } from '@/composables/useListFilters';
 import mailAddresses from '@/routes/mail-addresses';
 import mailboxes from '@/routes/mailboxes';
@@ -71,6 +72,8 @@ defineOptions({
 
 const { filters, isFiltered } = useListFilters({ ...props.filters });
 
+const { confirm } = useConfirm();
+
 const sendingOutgoingId = ref<number | null>(null);
 
 const statusLabels: Record<OutgoingEmail['status'], string> = {
@@ -115,8 +118,14 @@ function sendOutgoing(email: OutgoingEmail): void {
     );
 }
 
-function discardOutgoing(email: OutgoingEmail): void {
-    if (!window.confirm('Elveted ezt a levelet? Nem megy ki a címzettnek.')) {
+async function discardOutgoing(email: OutgoingEmail): Promise<void> {
+    const confirmed = await confirm({
+        title: 'Elveted a levelet?',
+        description: `A(z) „${email.subject || '(nincs tárgy)'}” levél törlődik, és nem megy ki a címzettnek.`,
+        confirmLabel: 'Elvetés',
+    });
+
+    if (!confirmed) {
         return;
     }
 

@@ -43,11 +43,11 @@ class ProjectController extends Controller
     {
         $project = $this->projects->createProject($request->validated());
 
-        return redirect()
-            ->route('projects.index')
-            ->with('status', $project->provision_status->isInProgress()
-                ? 'Projekt létrehozva, a mappa előkészítése folyamatban.'
-                : 'Projekt létrehozva.');
+        $this->toast($project->provision_status->isInProgress()
+            ? 'Projekt létrehozva, a mappa előkészítése folyamatban.'
+            : 'Projekt létrehozva.');
+
+        return redirect()->route('projects.index');
     }
 
     public function show(Project $project): Response
@@ -106,23 +106,23 @@ class ProjectController extends Controller
 
         $this->projectRepository->update($project, $validated);
 
-        return redirect()
-            ->route('projects.show', $project)
-            ->with('status', 'Projekt frissítve.');
+        $this->toast('Projekt frissítve.');
+
+        return redirect()->route('projects.show', $project);
     }
 
     public function destroy(Project $project): RedirectResponse
     {
         if ($project->is_system) {
-            return redirect()
-                ->route('projects.index')
-                ->with('status', 'A rendszer saját projektje nem törölhető.');
+            $this->toast('A rendszer saját projektje nem törölhető.', 'error');
+
+            return redirect()->route('projects.index');
         }
 
         $this->projectRepository->delete($project);
 
-        return redirect()
-            ->route('projects.index')
-            ->with('status', 'Projekt eltávolítva.');
+        $this->toast('Projekt eltávolítva.');
+
+        return redirect()->route('projects.index');
     }
 }

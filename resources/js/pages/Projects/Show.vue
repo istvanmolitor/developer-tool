@@ -4,6 +4,7 @@ import { Pencil, Trash2, TriangleAlert } from "@lucide/vue";
 import Heading from "@/components/Heading.vue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/composables/useConfirm";
 import projects from "@/routes/projects";
 import ProjectNav from "./ProjectNav.vue";
 
@@ -30,12 +31,16 @@ defineOptions({
     },
 });
 
-function destroy(): void {
-    if (
-        !window.confirm(
-            `Eltávolítod a(z) „${props.project.name}” projektet a listáról? A lemezen lévő fájlok megmaradnak.`,
-        )
-    ) {
+const { confirm } = useConfirm();
+
+async function destroy(): Promise<void> {
+    const confirmed = await confirm({
+        title: "Eltávolítod a projektet?",
+        description: `A(z) „${props.project.name}” projekt lekerül a listáról. A lemezen lévő fájlok megmaradnak.`,
+        confirmLabel: "Eltávolítás",
+    });
+
+    if (!confirmed) {
         return;
     }
 

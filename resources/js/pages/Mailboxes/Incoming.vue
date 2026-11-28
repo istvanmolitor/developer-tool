@@ -26,6 +26,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useConfirm } from '@/composables/useConfirm';
 import { useListFilters } from '@/composables/useListFilters';
 import mailAddresses from '@/routes/mail-addresses';
 import mailboxes from '@/routes/mailboxes';
@@ -78,6 +79,7 @@ defineOptions({
 });
 
 const { filters, isFiltered } = useListFilters({ ...props.filters });
+const { confirm } = useConfirm();
 
 const readOptions = [
     { value: 'unread', label: 'Olvasatlan' },
@@ -140,12 +142,13 @@ function sendToAgent(email: IncomingEmail): void {
     );
 }
 
-function destroyEmail(email: IncomingEmail): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${email.subject || '(nincs tárgy)'}” levelet? A levél csak itt törlődik, a levelezőszerveren megmarad.`,
-        )
-    ) {
+async function destroyEmail(email: IncomingEmail): Promise<void> {
+    const confirmed = await confirm({
+        title: 'Törlöd a levelet?',
+        description: `A(z) „${email.subject || '(nincs tárgy)'}” levél a postafiókból és a levelezőszerverről is véglegesen törlődik.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

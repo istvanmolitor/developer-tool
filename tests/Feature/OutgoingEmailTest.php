@@ -15,10 +15,12 @@ beforeEach(function () {
 test('approving a draft reply sends it from the mailbox', function () {
     $reply = OutgoingEmail::factory()->create(['to' => ['customer@example.test']]);
 
-    $this->actingAs($this->user)
+    $response = $this->actingAs($this->user)
+        ->from(route('mailboxes.outgoing', $reply->mailbox))
         ->post(route('mailboxes.replies.send', [$reply->mailbox, $reply]))
         ->assertRedirect(route('mailboxes.outgoing', $reply->mailbox));
 
+    assertToast($response, 'A válasz elküldve.');
     expect($reply->fresh()->status)->toBe(OutgoingEmailStatus::Sent);
     Mail::assertSent(MailboxMessage::class, fn (MailboxMessage $mail) => $mail->hasTo('customer@example.test'));
 });
@@ -37,29 +39,34 @@ test('a failed reply can be sent again', function () {
 test('a sent reply is not sent again', function () {
     $reply = OutgoingEmail::factory()->sent()->create();
 
-    $this->actingAs($this->user)
+    $response = $this->actingAs($this->user)
+        ->from(route('mailboxes.outgoing', $reply->mailbox))
         ->post(route('mailboxes.replies.send', [$reply->mailbox, $reply]))
         ->assertRedirect(route('mailboxes.outgoing', $reply->mailbox));
 
+    assertToast($response, 'Ez a levél már el lett küldve.', 'error');
     Mail::assertNothingSent();
 });
 
 test('a draft reply can be discarded', function () {
     $reply = OutgoingEmail::factory()->create();
 
-    $this->actingAs($this->user)
+    $response = $this->actingAs($this->user)
+        ->from(route('mailboxes.outgoing', $reply->mailbox))
         ->delete(route('mailboxes.replies.destroy', [$reply->mailbox, $reply]))
         ->assertRedirect(route('mailboxes.outgoing', $reply->mailbox));
 
+    assertToast($response, 'Válasz elvetve.');
     expect(OutgoingEmail::count())->toBe(0);
 });
 
 test('a sent reply cannot be discarded', function () {
     $reply = OutgoingEmail::factory()->sent()->create();
 
-    $this->actingAs($this->user)
+    $response = $this->actingAs($this->user)
         ->delete(route('mailboxes.replies.destroy', [$reply->mailbox, $reply]));
 
+    assertToast($response, 'Elküldött válasz nem törölhető.', 'error');
     expect($reply->fresh())->not->toBeNull();
 });
 

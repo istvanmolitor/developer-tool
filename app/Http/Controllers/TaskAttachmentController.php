@@ -26,7 +26,9 @@ class TaskAttachmentController extends Controller
         $attachment = $this->attachments->storeUploadedFile($project, $request->file('file'), 'upload', $request->user());
         $this->attachments->attachToTask($attachment, $task);
 
-        return back()->with('status', "Csatolmány feltöltve: {$attachment->filename}.");
+        $this->toast("Csatolmány feltöltve: {$attachment->filename}.");
+
+        return back();
     }
 
     /**
@@ -50,6 +52,8 @@ class TaskAttachmentController extends Controller
             $this->attachmentRepository->delete($attachment);
         }
 
-        return back()->with('status', 'Csatolmány eltávolítva.');
+        $this->toast('Csatolmány eltávolítva.');
+
+        return back();
     }
 }

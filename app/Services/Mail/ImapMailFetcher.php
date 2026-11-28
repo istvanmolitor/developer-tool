@@ -12,10 +12,11 @@ use Throwable;
 use ValueError;
 
 /**
- * Downloads messages from a mailbox over IMAP using PHP's native imap extension.
+ * Reads and deletes a mailbox's messages over IMAP using PHP's native imap extension.
  *
- * The folder is opened read-only and bodies are fetched with FT_PEEK, so
- * downloading never marks messages as seen on the server.
+ * For downloading, the folder is opened read-only and bodies are fetched with
+ * FT_PEEK, so it never marks messages as seen on the server; only {@see delete()}
+ * opens the folder for writing.
  */
 class ImapMailFetcher
 {
@@ -46,6 +47,40 @@ class ImapMailFetcher
     }
 
     /**
+     * Delete a message from the server by its UID. The folder is expunged right
+     * away, so the message is really gone instead of only flagged as deleted.
+     *
+     * @throws RuntimeException When the server refused the deletion.
+     */
+    public function delete(Mailbox $mailbox, int $uid): void
+    {
+        $connection = $this->connect($mailbox, readOnly: false);
+
+        // Start from a clean error stack, so below only this deletion's errors are left.
+        imap_errors();
+
+        try {
+            imap_delete($connection, (string) $uid, FT_UID);
+            imap_expunge($connection);
+
+            // imap_delete() cannot report a refusal through its return value,
+            // so the extension's error stack is what tells us it failed.
+            $errors = imap_errors() ?: [];
+
+            if ($errors !== []) {
+                throw new RuntimeException(
+                    "Nem sikerült törölni a levelet az IMAP szerveren ({$mailbox->name}): ".implode(' ', $errors)
+                );
+            }
+        } finally {
+            imap_close($connection);
+            // Drain the extension's error/alert stacks so they don't surface as notices.
+            imap_errors();
+            imap_alerts();
+        }
+    }
+
+    /**
      * The c-client mailbox reference, e.g. `{mail.example.com:993/imap/ssl}INBOX`.
      */
     public function mailboxReference(Mailbox $mailbox): string
@@ -59,13 +94,13 @@ class ImapMailFetcher
         return sprintf('{%s:%d%s}%s', $mailbox->imap_host, $mailbox->imap_port, $flags, $mailbox->imap_folder);
     }
 
-    private function connect(Mailbox $mailbox): Connection
+    private function connect(Mailbox $mailbox, bool $readOnly = true): Connection
     {
         $connection = @imap_open(
             $this->mailboxReference($mailbox),
             $mailbox->username,
             $mailbox->password,
-            OP_READONLY,
+            $readOnly ? OP_READONLY : 0,
             1,
         );
 

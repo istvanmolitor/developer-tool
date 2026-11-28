@@ -5,6 +5,7 @@ import Heading from "@/components/Heading.vue";
 import MarkdownView from "@/components/MarkdownView.vue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useConfirm } from "@/composables/useConfirm";
 import projects from "@/routes/projects";
 
 type Project = {
@@ -32,12 +33,15 @@ defineOptions({
     },
 });
 
-function destroy(): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${props.document.path}” dokumentumot az adatbázisból? A lemezen lévő fájl megmarad.`,
-        )
-    ) {
+const { confirm } = useConfirm();
+
+async function destroy(): Promise<void> {
+    const confirmed = await confirm({
+        title: "Törlöd a dokumentumot?",
+        description: `A(z) „${props.document.path}” dokumentum törlődik az adatbázisból. A lemezen lévő fájl megmarad.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

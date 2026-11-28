@@ -25,8 +25,9 @@ use Throwable;
 
 /**
  * Downloads incoming mail into `incoming_emails`, hands messages to the
- * mailbox's agent to read, records the agent's replies, and sends mail through
- * a mailbox's own SMTP account.
+ * mailbox's agent to read, deletes messages from the server together with the
+ * downloaded copy, records the agent's replies, and sends mail through a
+ * mailbox's own SMTP account.
  */
 class MailboxService
 {
@@ -77,6 +78,23 @@ class MailboxService
         }
 
         return count($created);
+    }
+
+    /**
+     * Delete a message from the mailbox: the copy on the IMAP server goes first,
+     * then the downloaded row with its attachments. The server copy is removed
+     * first on purpose — if it cannot be, the message stays here too, so the
+     * deletion can be retried instead of silently leaving mail on the server.
+     *
+     * @throws RuntimeException When the copy on the server could not be deleted.
+     */
+    public function deleteIncoming(IncomingEmail $incomingEmail): void
+    {
+        $mailbox = $incomingEmail->mailbox()->firstOrFail();
+
+        $this->fetcher->delete($mailbox, $incomingEmail->uid);
+
+        $this->incomingEmails->delete($incomingEmail);
     }
 
     /**

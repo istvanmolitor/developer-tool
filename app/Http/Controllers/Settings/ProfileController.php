@@ -52,7 +52,7 @@ class ProfileController extends Controller
             $this->avatars->remove($user);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profil frissítve.')]);
+        $this->toast(__('Profil frissítve.'));
 
         return to_route('profile.edit');
     }

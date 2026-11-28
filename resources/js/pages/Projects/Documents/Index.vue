@@ -16,6 +16,7 @@ import type { Paginator } from "@/components/PaginationBar.vue";
 import SearchUnavailableAlert from "@/components/SearchUnavailableAlert.vue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/composables/useConfirm";
 import { useListFilters } from "@/composables/useListFilters";
 import projects from "@/routes/projects";
 import ProjectNav from "../ProjectNav.vue";
@@ -50,6 +51,8 @@ defineOptions({
     },
 });
 
+const { confirm } = useConfirm();
+
 const syncForm = useForm({});
 
 function sync(): void {
@@ -58,12 +61,13 @@ function sync(): void {
     });
 }
 
-function destroy(doc: Document): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${doc.path}” dokumentumot az adatbázisból? A lemezen lévő fájl megmarad.`,
-        )
-    ) {
+async function destroy(doc: Document): Promise<void> {
+    const confirmed = await confirm({
+        title: "Törlöd a dokumentumot?",
+        description: `A(z) „${doc.path}” dokumentum törlődik az adatbázisból. A lemezen lévő fájl megmarad.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

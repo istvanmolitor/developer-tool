@@ -3,6 +3,7 @@ import { router, useForm } from "@inertiajs/vue3";
 import { Download, Paperclip, Trash2, Upload } from "@lucide/vue";
 import InputError from "@/components/InputError.vue";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/composables/useConfirm";
 import projects from "@/routes/projects";
 
 export type TaskAttachment = {
@@ -19,6 +20,8 @@ const props = defineProps<{
     projectName: string;
     taskId: number;
 }>();
+
+const { confirm } = useConfirm();
 
 const form = useForm<{ file: File | null }>({ file: null });
 
@@ -49,12 +52,22 @@ function downloadUrl(attachmentId: number): string {
     }).url;
 }
 
-function remove(attachmentId: number): void {
+async function remove(attachment: TaskAttachment): Promise<void> {
+    const confirmed = await confirm({
+        title: "Eltávolítod a csatolmányt?",
+        description: `A(z) „${attachment.filename}” csatolmány lekerül a feladatról, és törlődik, ha máshol nincs használatban.`,
+        confirmLabel: "Eltávolítás",
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
     router.delete(
         projects.tasks.attachments.destroy({
             project: props.projectName,
             task: props.taskId,
-            attachment: attachmentId,
+            attachment: attachment.id,
         }).url,
         { preserveScroll: true },
     );
@@ -104,7 +117,7 @@ const sourceLabels: Record<string, string> = {
                     <Button
                         variant="ghost"
                         size="sm"
-                        @click="remove(attachment.id)"
+                        @click="remove(attachment)"
                     >
                         <Trash2 class="size-4" />
                         <span class="sr-only">Törlés</span>

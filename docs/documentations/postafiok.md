@@ -24,7 +24,7 @@ Modellek: `IncomingEmail` (`read_at`, `prompt_run_id`, kereshető), `IncomingEma
    - különben `draft`: `POST mailboxes/{m}/replies/{o}/send` jóváhagyja és elküldi, `DELETE …/replies/{o}` elveti (elküldött válasz nem törölhető).
 3. `OutgoingEmailStatus`: `draft`, `sent`, `failed`; sikertelen küldés `failed` + `error`, újra küldhető (`isSendable`: minden, ami nem `sent`).
 
-A törölt levél csak a helyi példányt törli, az IMAP szerveren marad (`IncomingEmailController::destroy`).
+Levél törlésekor (`IncomingEmailController::destroy` → `MailboxService::deleteIncoming`) előbb az IMAP szerveren lévő példány törlődik (`ImapMailFetcher::delete`: `imap_delete` + `imap_expunge` a levél UID-je alapján), utána a letöltött sor a csatolmányaival. Ha a szerveren nem sikerül törölni, a levél itt is megmarad, és a felhasználó hibaüzenetet kap — így a törlés újrapróbálható, nem marad észrevétlenül levél a szerveren.
 
 ## Seeder és jelszavak
 

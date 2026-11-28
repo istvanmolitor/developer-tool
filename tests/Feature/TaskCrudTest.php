@@ -120,10 +120,14 @@ test('an invalid status is rejected', function () {
 test('a task can be updated', function () {
     $task = Task::factory()->create(['project_id' => $this->project->id]);
 
-    $this->patch(route('projects.tasks.update', ['project' => 'alpha', 'task' => $task->id]), [
-        'title' => 'Átírt cím',
-        'status' => TaskStatus::Done->value,
-    ])->assertRedirect(route('projects.tasks.index', 'alpha'));
+    $response = $this->from(route('tasks.index'))
+        ->patch(route('projects.tasks.update', ['project' => 'alpha', 'task' => $task->id]), [
+            'title' => 'Átírt cím',
+            'status' => TaskStatus::Done->value,
+        ])
+        ->assertRedirect(route('tasks.index'));
+
+    assertToast($response, 'Feladat frissítve.');
 
     expect($task->fresh()->title)->toBe('Átírt cím')
         ->and($task->fresh()->status)->toBe(TaskStatus::Done);
@@ -132,8 +136,11 @@ test('a task can be updated', function () {
 test('a task can be deleted', function () {
     $task = Task::factory()->create(['project_id' => $this->project->id]);
 
-    $this->delete(route('projects.tasks.destroy', ['project' => 'alpha', 'task' => $task->id]))
-        ->assertRedirect(route('projects.tasks.index', 'alpha'));
+    $response = $this->from(route('tasks.index'))
+        ->delete(route('projects.tasks.destroy', ['project' => 'alpha', 'task' => $task->id]))
+        ->assertRedirect(route('tasks.index'));
+
+    assertToast($response, 'Feladat törölve.');
 
     expect(Task::count())->toBe(0);
 });

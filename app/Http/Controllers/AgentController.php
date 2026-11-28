@@ -58,11 +58,13 @@ class AgentController extends Controller
 
         $this->applyAvatar($request, $agent);
 
-        $this->writeDefinition($agentSync, $agent);
+        if ($this->writeDefinition($agentSync, $agent)) {
+            $this->toast('Agent létrehozva.');
+        } else {
+            $this->toast('Az agent létrejött, de a definíciós fájl írása nem sikerült.', 'error');
+        }
 
-        return redirect()
-            ->route('agents.index')
-            ->with('status', 'Agent létrehozva.');
+        return redirect()->route('agents.index');
     }
 
     /**
@@ -238,11 +240,13 @@ class AgentController extends Controller
 
         $this->applyAvatar($request, $agent);
 
-        $this->writeDefinition($agentSync, $agent, $previousSlug);
+        if ($this->writeDefinition($agentSync, $agent, $previousSlug)) {
+            $this->toast('Agent frissítve.');
+        } else {
+            $this->toast('Az agent mentve, de a definíciós fájl írása nem sikerült.', 'error');
+        }
 
-        return redirect()
-            ->route('agents.profile', $agent)
-            ->with('status', 'Agent frissítve.');
+        return redirect()->route('agents.profile', $agent);
     }
 
     public function destroy(Agent $agent, AgentSyncService $agentSync): RedirectResponse
@@ -251,15 +255,15 @@ class AgentController extends Controller
 
         try {
             $agentSync->deleteFile($agent);
+
+            $this->toast('Agent eltávolítva.');
         } catch (\Throwable $exception) {
             report($exception);
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'Az agent törölve, de a definíciós fájl eltávolítása nem sikerült.']);
+            $this->toast('Az agent törölve, de a definíciós fájl eltávolítása nem sikerült.', 'error');
         }
 
-        return redirect()
-            ->route('agents.index')
-            ->with('status', 'Agent eltávolítva.');
+        return redirect()->route('agents.index');
     }
 
     /**
@@ -282,17 +286,22 @@ class AgentController extends Controller
 
     /**
      * Write the agent back out to its definition file, so admin edits land in the
-     * `*.md` files too. A write failure is reported and surfaced as a toast, but
-     * does not undo the database change the user already made.
+     * `*.md` files too. A write failure is reported and told to the caller (which
+     * says so in its message), but does not undo the database change the user
+     * already made.
+     *
+     * @return bool Whether the file was written.
      */
-    private function writeDefinition(AgentSyncService $agentSync, Agent $agent, ?string $previousSlug = null): void
+    private function writeDefinition(AgentSyncService $agentSync, Agent $agent, ?string $previousSlug = null): bool
     {
         try {
             $agentSync->writeFile($agent, $previousSlug);
+
+            return true;
         } catch (\Throwable $exception) {
             report($exception);
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'Az agent mentve, de a definíciós fájl írása nem sikerült.']);
+            return false;
         }
     }
 
@@ -304,11 +313,11 @@ class AgentController extends Controller
         try {
             $synced = $agentSync->sync();
 
-            Inertia::flash('toast', ['type' => 'success', 'message' => "{$synced} agent szinkronizálva."]);
+            $this->toast("{$synced} agent szinkronizálva.");
         } catch (RuntimeException $exception) {
             report($exception);
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
+            $this->toast($exception->getMessage(), 'error');
         }
 
         return redirect()->route('agents.index');

@@ -10,6 +10,7 @@ use App\Models\OutgoingEmail;
 use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\User;
+use App\Services\Mail\ImapMailFetcher;
 use App\Services\MailboxService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -202,17 +203,42 @@ test('deleting a mailbox removes its incoming emails', function () {
     $this->assertDatabaseCount('incoming_emails', 0);
 });
 
-test('an incoming email can be deleted from its mailbox', function () {
+test('an incoming email can be deleted from its mailbox and from the IMAP server', function () {
     $mailbox = Mailbox::factory()->create();
-    $email = IncomingEmail::factory()->for($mailbox)->create();
+    $email = IncomingEmail::factory()->for($mailbox)->create(['uid' => 42]);
     $other = IncomingEmail::factory()->for($mailbox)->create();
 
-    $this->actingAs(User::factory()->create())
-        ->delete(route('mailboxes.emails.destroy', [$mailbox, $email]))
-        ->assertRedirect(route('mailboxes.show', $mailbox));
+    $this->mock(ImapMailFetcher::class)
+        ->shouldReceive('delete')
+        ->once()
+        ->withArgs(fn (Mailbox $given, int $uid) => $given->is($mailbox) && $uid === 42);
 
+    $response = $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
+        ->delete(route('mailboxes.emails.destroy', [$mailbox, $email]))
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
+
+    assertToast($response, 'Levél törölve a postafiókból és a szerverről is.');
     $this->assertModelMissing($email);
     $this->assertModelExists($other);
+});
+
+test('an incoming email is kept when the IMAP server refuses to delete it', function () {
+    $mailbox = Mailbox::factory()->create();
+    $email = IncomingEmail::factory()->for($mailbox)->create();
+
+    $this->mock(ImapMailFetcher::class)
+        ->shouldReceive('delete')
+        ->once()
+        ->andThrow(new RuntimeException('Nem sikerült törölni a levelet az IMAP szerveren.'));
+
+    $response = $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
+        ->delete(route('mailboxes.emails.destroy', [$mailbox, $email]))
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
+
+    assertToast($response, 'Nem sikerült törölni a levelet az IMAP szerveren.', 'error');
+    $this->assertModelExists($email);
 });
 
 test('an incoming email cannot be deleted through another mailbox', function () {
@@ -237,8 +263,9 @@ test('telling the agent to read an email queues a prompt run on the mailbox proj
     $user = User::factory()->create();
 
     $this->actingAs($user)
+        ->from(route('mailboxes.incoming', $mailbox))
         ->post(route('mailboxes.emails.read', [$mailbox, $email]))
-        ->assertRedirect(route('mailboxes.show', $mailbox));
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
 
     $run = PromptRun::sole();
 
@@ -261,8 +288,9 @@ test('an email the agent already read is not handed over again', function () {
     $email = IncomingEmail::factory()->for($mailbox)->read()->create();
 
     $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
         ->post(route('mailboxes.emails.read', [$mailbox, $email]))
-        ->assertRedirect(route('mailboxes.show', $mailbox));
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
 
     expect(PromptRun::count())->toBe(0);
     Queue::assertNothingPushed();
@@ -277,8 +305,9 @@ test('an email stays unread when the mailbox has no agent or project', function 
     $email = IncomingEmail::factory()->for($mailbox)->create();
 
     $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
         ->post(route('mailboxes.emails.read', [$mailbox, $email]))
-        ->assertRedirect(route('mailboxes.show', $mailbox));
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
 
     expect($email->fresh()->read_at)->toBeNull()
         ->and(PromptRun::count())->toBe(0);
@@ -409,6 +438,8 @@ test('deleting an email removes its attachment files', function () {
     $email = IncomingEmail::factory()->create();
     $attachment = storedAttachment($email);
 
+    $this->mock(ImapMailFetcher::class)->shouldReceive('delete')->once();
+
     $this->actingAs(User::factory()->create())
         ->delete(route('mailboxes.emails.destroy', [$email->mailbox, $email]));
 
@@ -466,9 +497,12 @@ test('the fetch action downloads mail through the service', function () {
         ->withArgs(fn (Mailbox $given) => $given->is($mailbox))
         ->andReturn(2);
 
-    $this->actingAs(User::factory()->create())
+    $response = $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
         ->post(route('mailboxes.fetch', $mailbox))
-        ->assertRedirect(route('mailboxes.show', $mailbox));
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
+
+    assertToast($response, '2 új levél letöltve.');
 });
 
 test('the fetch action reports a connection failure instead of crashing', function () {
@@ -479,7 +513,10 @@ test('the fetch action reports a connection failure instead of crashing', functi
         ->once()
         ->andThrow(new RuntimeException('connection refused'));
 
-    $this->actingAs(User::factory()->create())
+    $response = $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
         ->post(route('mailboxes.fetch', $mailbox))
-        ->assertRedirect(route('mailboxes.show', $mailbox));
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
+
+    assertToast($response, 'connection refused', 'error');
 });

@@ -42,7 +42,7 @@ class SettingController extends Controller
             $this->settings->set($limit, $value === null || $value === '' ? null : (string) (float) $value);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Beállítások mentve.')]);
+        $this->toast(__('Beállítások mentve.'));
 
         return to_route('app-settings.edit');
     }

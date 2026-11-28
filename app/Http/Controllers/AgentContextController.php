@@ -16,6 +16,8 @@ class AgentContextController extends Controller
     {
         $agentContext->startNew($request->user());
 
-        return back()->with('status', 'Új beszélgetés indult.');
+        $this->toast('Új beszélgetés indult.');
+
+        return back();
     }
 }

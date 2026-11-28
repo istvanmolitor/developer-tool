@@ -26,6 +26,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { useConfirm } from "@/composables/useConfirm";
 import projects from "@/routes/projects";
 import ProjectNav from "../ProjectNav.vue";
 
@@ -57,6 +58,8 @@ defineOptions({
         breadcrumbs: [{ title: "Projektek", href: projects.index().url }],
     },
 });
+
+const { confirm } = useConfirm();
 
 const uploadOpen = ref(false);
 const selected = ref<Attachment | null>(null);
@@ -94,12 +97,13 @@ function downloadUrl(attachmentId: number): string {
     }).url;
 }
 
-function remove(attachment: Attachment): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${attachment.filename}” csatolmányt? A lemezen lévő fájl is törlődik.`,
-        )
-    ) {
+async function remove(attachment: Attachment): Promise<void> {
+    const confirmed = await confirm({
+        title: "Törlöd a csatolmányt?",
+        description: `A(z) „${attachment.filename}” csatolmány és a lemezen lévő fájl is véglegesen törlődik.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

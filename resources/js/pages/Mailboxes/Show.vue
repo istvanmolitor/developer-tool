@@ -5,6 +5,7 @@ import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useConfirm } from '@/composables/useConfirm';
 import agents from '@/routes/agents';
 import mailboxes from '@/routes/mailboxes';
 import projects from '@/routes/projects';
@@ -44,12 +45,15 @@ defineOptions({
     },
 });
 
-function destroy(): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${props.mailbox.name}” postafiókot és a letöltött leveleit? Ez a művelet nem vonható vissza.`,
-        )
-    ) {
+const { confirm } = useConfirm();
+
+async function destroy(): Promise<void> {
+    const confirmed = await confirm({
+        title: 'Törlöd a postafiókot?',
+        description: `A(z) „${props.mailbox.name}” postafiók és a letöltött levelei véglegesen törlődnek. Ez a művelet nem vonható vissza.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

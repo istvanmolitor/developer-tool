@@ -69,9 +69,9 @@ class MailAddressController extends Controller
             'is_spam' => $request->boolean('is_spam'),
         ]);
 
-        return redirect()
-            ->route('mail-addresses.index')
-            ->with('status', 'E-mail cím hozzáadva.');
+        $this->toast('E-mail cím hozzáadva.');
+
+        return redirect()->route('mail-addresses.index');
     }
 
     /**
@@ -157,17 +157,17 @@ class MailAddressController extends Controller
             'is_spam' => $request->boolean('is_spam'),
         ]);
 
-        return redirect()
-            ->route('mail-addresses.show', $mailAddress)
-            ->with('status', 'E-mail cím frissítve.');
+        $this->toast('E-mail cím frissítve.');
+
+        return redirect()->route('mail-addresses.show', $mailAddress);
     }
 
     public function destroy(MailAddress $mailAddress): RedirectResponse
     {
         $this->mailAddresses->delete($mailAddress);
 
-        return redirect()
-            ->route('mail-addresses.index')
-            ->with('status', 'E-mail cím törölve.');
+        $this->toast('E-mail cím törölve.');
+
+        return redirect()->route('mail-addresses.index');
     }
 }

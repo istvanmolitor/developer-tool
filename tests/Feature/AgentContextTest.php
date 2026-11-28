@@ -26,10 +26,11 @@ test('a new context starts from an existing one with a fresh session', function 
         'session_id' => 'session-abc',
     ]);
 
-    $this->actingAs($user)
+    $response = $this->actingAs($user)
         ->post(route('agent-contexts.store', $context))
-        ->assertRedirect()
-        ->assertSessionHas('status', 'Új beszélgetés indult.');
+        ->assertRedirect();
+
+    assertToast($response, 'Új beszélgetés indult.');
 
     expect(AgentContext::latest('id')->first())
         ->id->not->toBe($context->id)

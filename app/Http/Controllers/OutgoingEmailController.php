@@ -59,11 +59,11 @@ class OutgoingEmailController extends Controller
             autoSend: true,
         );
 
-        $toast = $outgoing->status === OutgoingEmailStatus::Sent
-            ? ['type' => 'success', 'message' => 'A levél elküldve.']
-            : ['type' => 'error', 'message' => "A küldés nem sikerült: {$outgoing->error}"];
-
-        Inertia::flash('toast', $toast);
+        if ($outgoing->status === OutgoingEmailStatus::Sent) {
+            $this->toast('A levél elküldve.');
+        } else {
+            $this->toast("A küldés nem sikerült: {$outgoing->error}", 'error');
+        }
 
         // A composed message lands on the outgoing list where it now appears.
         return redirect()->route('mailboxes.outgoing', $mailbox);
@@ -77,16 +77,17 @@ class OutgoingEmailController extends Controller
         try {
             $mailboxes->sendOutgoing($outgoingEmail);
 
-            $toast = $outgoingEmail->status === OutgoingEmailStatus::Sent
-                ? ['type' => 'success', 'message' => 'A válasz elküldve.']
-                : ['type' => 'error', 'message' => "A küldés nem sikerült: {$outgoingEmail->error}"];
+            if ($outgoingEmail->status === OutgoingEmailStatus::Sent) {
+                $this->toast('A válasz elküldve.');
+            } else {
+                $this->toast("A küldés nem sikerült: {$outgoingEmail->error}", 'error');
+            }
         } catch (RuntimeException $exception) {
-            $toast = ['type' => 'error', 'message' => $exception->getMessage()];
+            $this->toast($exception->getMessage(), 'error');
         }
 
-        Inertia::flash('toast', $toast);
-
-        return redirect()->route($this->listRoute($outgoingEmail), $mailbox);
+        // Stay on the page the reply was sent from (mailbox list or address conversation).
+        return back();
     }
 
     /**
@@ -94,30 +95,16 @@ class OutgoingEmailController extends Controller
      */
     public function destroy(Mailbox $mailbox, OutgoingEmail $outgoingEmail): RedirectResponse
     {
-        $route = $this->listRoute($outgoingEmail);
-
         if (! $outgoingEmail->status->isSendable()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'Elküldött válasz nem törölhető.']);
+            $this->toast('Elküldött válasz nem törölhető.', 'error');
 
-            return redirect()->route($route, $mailbox);
+            return back();
         }
 
         $this->outgoingEmails->delete($outgoingEmail);
 
-        return redirect()
-            ->route($route, $mailbox)
-            ->with('status', 'Válasz elvetve.');
-    }
+        $this->toast('Válasz elvetve.');
 
-    /**
-     * Where to return after acting on an outgoing message: a reply is managed from
-     * the incoming list (under the message it answers), a standalone mail from the
-     * outgoing list.
-     */
-    private function listRoute(OutgoingEmail $outgoingEmail): string
-    {
-        return $outgoingEmail->incoming_email_id !== null
-            ? 'mailboxes.incoming'
-            : 'mailboxes.outgoing';
+        return back();
     }
 }

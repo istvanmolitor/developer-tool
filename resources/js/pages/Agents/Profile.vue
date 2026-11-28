@@ -6,6 +6,7 @@ import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useConfirm } from '@/composables/useConfirm';
 import agents from '@/routes/agents';
 import mailboxRoutes from '@/routes/mailboxes';
 import AgentNav from './AgentNav.vue';
@@ -49,12 +50,15 @@ defineOptions({
     },
 });
 
-function destroy(): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${props.agent.name}” agentet? Ez a művelet nem vonható vissza.`,
-        )
-    ) {
+const { confirm } = useConfirm();
+
+async function destroy(): Promise<void> {
+    const confirmed = await confirm({
+        title: 'Törlöd az agentet?',
+        description: `A(z) „${props.agent.name}” agent véglegesen törlődik. Ez a művelet nem vonható vissza.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

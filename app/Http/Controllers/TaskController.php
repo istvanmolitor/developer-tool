@@ -83,9 +83,9 @@ class TaskController extends Controller
     {
         $this->tasks->create($project, $request->validated());
 
-        return redirect()
-            ->route('projects.tasks.index', $project)
-            ->with('status', 'Feladat létrehozva.');
+        $this->toast('Feladat létrehozva.');
+
+        return redirect()->route('projects.tasks.index', $project);
     }
 
     public function show(Project $project, Task $task, TaskChangeFormatter $formatter): Response
@@ -126,17 +126,18 @@ class TaskController extends Controller
         $task->loadMissing('agent');
 
         if ($task->agent === null) {
-            return back()->with('status', 'A feladathoz nincs agent rendelve, így nem indítható el.');
+            $this->toast('A feladathoz nincs agent rendelve, így nem indítható el.', 'warning');
+
+            return back();
         }
 
         $task->setRelation('project', $project);
 
         $this->tasks->run($task, request()->user());
 
-        return back()->with(
-            'status',
-            "Feladat elindítva: {$task->agent->name} megkapta a(z) „{$task->title}” feladatot.",
-        );
+        $this->toast("Feladat elindítva: {$task->agent->name} megkapta a(z) „{$task->title}” feladatot.");
+
+        return back();
     }
 
     public function edit(Project $project, Task $task): Response
@@ -155,18 +156,23 @@ class TaskController extends Controller
     {
         $this->tasks->update($task, $request->validated());
 
-        return redirect()
-            ->route('projects.tasks.index', $project)
-            ->with('status', 'Feladat frissítve.');
+        $this->toast('Feladat frissítve.');
+
+        // An inline change from a list (PATCH) leaves the user on that list —
+        // which may be the all-projects one; the edit form (PUT) is done with.
+        return $request->isMethod('patch')
+            ? back()
+            : redirect()->route('projects.tasks.index', $project);
     }
 
     public function destroy(Project $project, Task $task): RedirectResponse
     {
         $this->tasks->delete($task);
 
-        return redirect()
-            ->route('projects.tasks.index', $project)
-            ->with('status', 'Feladat törölve.');
+        $this->toast('Feladat törölve.');
+
+        // Deleting happens from a task list, which may be the all-projects one.
+        return back();
     }
 
     /**

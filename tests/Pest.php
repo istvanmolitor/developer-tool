@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Inertia\Support\SessionKey;
 use Tests\TestCase;
 
 /*
@@ -44,7 +46,13 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Assert that the response flashed a toast, which is how the app tells the user
+ * an action succeeded or failed.
+ *
+ * @param  'success'|'info'|'warning'|'error'  $type
+ */
+function assertToast(TestResponse $response, string $message, string $type = 'success'): void
 {
-    // ..
+    $response->assertSessionHas(SessionKey::FLASH_DATA, ['toast' => ['type' => $type, 'message' => $message]]);
 }

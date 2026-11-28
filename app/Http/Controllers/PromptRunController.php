@@ -61,7 +61,7 @@ class PromptRunController extends Controller
     {
         $deleted = $this->promptRuns->deletePending();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "{$deleted} függő prompt törölve."]);
+        $this->toast("{$deleted} függő prompt törölve.");
 
         return back();
     }
@@ -84,6 +84,8 @@ class PromptRunController extends Controller
 
         $this->runner->queueInContext($context, $request->validated('prompt'));
 
-        return back()->with('status', 'Prompt sorba állítva.');
+        $this->toast('Prompt sorba állítva.');
+
+        return back();
     }
 }

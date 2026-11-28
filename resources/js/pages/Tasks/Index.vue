@@ -28,6 +28,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { useConfirm } from "@/composables/useConfirm";
 import { useListFilters } from "@/composables/useListFilters";
 import projects from "@/routes/projects";
 import taskRoutes from "@/routes/tasks";
@@ -78,6 +79,8 @@ defineOptions({
 // A rendezés (sort) nem szűrő: mindig érvényes értéke van, ezért a
 // „Szűrők törlése” gomb és az üres állapot nem veszi figyelembe.
 const { filters } = useListFilters<Filters>({ ...props.filters });
+
+const { confirm } = useConfirm();
 
 const agentOptions = props.agents.map((agent) => ({
     value: agent.id,
@@ -153,8 +156,13 @@ function run(task: Task): void {
     );
 }
 
-function destroy(task: Task): void {
-    if (!window.confirm(`Törlöd a(z) „${task.title}” feladatot?`)) {
+async function destroy(task: Task): Promise<void> {
+    const confirmed = await confirm({
+        title: "Törlöd a feladatot?",
+        description: `A(z) „${task.title}” feladat a hozzászólásaival együtt véglegesen törlődik.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

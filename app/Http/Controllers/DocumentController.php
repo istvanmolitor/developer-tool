@@ -67,9 +67,9 @@ class DocumentController extends Controller
     {
         $document = $project->documents()->create($request->validated());
 
-        return redirect()
-            ->route('projects.documents.show', [$project, $document])
-            ->with('status', 'Dokumentum létrehozva.');
+        $this->toast('Dokumentum létrehozva.');
+
+        return redirect()->route('projects.documents.show', [$project, $document]);
     }
 
     public function show(Project $project, Document $document): Response
@@ -92,18 +92,18 @@ class DocumentController extends Controller
     {
         $this->documentRepository->update($document, $request->validated());
 
-        return redirect()
-            ->route('projects.documents.show', [$project, $document])
-            ->with('status', 'Dokumentum frissítve.');
+        $this->toast('Dokumentum frissítve.');
+
+        return redirect()->route('projects.documents.show', [$project, $document]);
     }
 
     public function destroy(Project $project, Document $document): RedirectResponse
     {
         $this->documentRepository->delete($document);
 
-        return redirect()
-            ->route('projects.documents.index', $project)
-            ->with('status', 'Dokumentum törölve.');
+        $this->toast('Dokumentum törölve.');
+
+        return redirect()->route('projects.documents.index', $project);
     }
 
     /**
@@ -113,9 +113,9 @@ class DocumentController extends Controller
     {
         $documents = $this->documents->syncProject($project);
 
-        return redirect()
-            ->route('projects.documents.index', $project)
-            ->with('status', "{$documents->count()} dokumentum betöltve a lemezről.");
+        $this->toast("{$documents->count()} dokumentum betöltve a lemezről.");
+
+        return redirect()->route('projects.documents.index', $project);
     }
 
     /**

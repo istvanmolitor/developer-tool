@@ -50,9 +50,9 @@ class MailboxController extends Controller
     {
         $this->mailboxes->create($request->validated());
 
-        return redirect()
-            ->route('mailboxes.index')
-            ->with('status', 'Postafiók létrehozva.');
+        $this->toast('Postafiók létrehozva.');
+
+        return redirect()->route('mailboxes.index');
     }
 
     /**
@@ -211,18 +211,18 @@ class MailboxController extends Controller
 
         $this->mailboxes->update($mailbox, $data);
 
-        return redirect()
-            ->route('mailboxes.show', $mailbox)
-            ->with('status', 'Postafiók frissítve.');
+        $this->toast('Postafiók frissítve.');
+
+        return redirect()->route('mailboxes.show', $mailbox);
     }
 
     public function destroy(Mailbox $mailbox): RedirectResponse
     {
         $this->mailboxes->delete($mailbox);
 
-        return redirect()
-            ->route('mailboxes.index')
-            ->with('status', 'Postafiók eltávolítva.');
+        $this->toast('Postafiók eltávolítva.');
+
+        return redirect()->route('mailboxes.index');
     }
 
     /**
@@ -233,14 +233,15 @@ class MailboxController extends Controller
         try {
             $created = $mailboxes->fetchIncoming($mailbox);
 
-            Inertia::flash('toast', ['type' => 'success', 'message' => "{$created} új levél letöltve."]);
+            $this->toast("{$created} új levél letöltve.");
         } catch (RuntimeException $exception) {
             report($exception);
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
+            $this->toast($exception->getMessage(), 'error');
         }
 
-        return redirect()->route('mailboxes.show', $mailbox);
+        // Stay on the list the download was started from.
+        return back();
     }
 
     /**

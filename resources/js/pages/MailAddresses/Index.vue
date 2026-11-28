@@ -24,6 +24,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useConfirm } from '@/composables/useConfirm';
 import { useListFilters } from '@/composables/useListFilters';
 import mailAddressRoutes from '@/routes/mail-addresses';
 
@@ -52,6 +53,8 @@ defineOptions({
 
 const { filters } = useListFilters({ ...props.filters });
 
+const { confirm } = useConfirm();
+
 const columns: { key: SortKey; label: string; class?: string }[] = [
     { key: 'mail', label: 'E-mail cím' },
     { key: 'name', label: 'Név' },
@@ -71,12 +74,13 @@ function toggleSort(key: SortKey): void {
     }
 }
 
-function destroy(address: MailAddress): void {
-    if (
-        !window.confirm(
-            `Törlöd a(z) „${address.mail}” címet a listából? A levelek megmaradnak.`,
-        )
-    ) {
+async function destroy(address: MailAddress): Promise<void> {
+    const confirmed = await confirm({
+        title: 'Törlöd a címet?',
+        description: `A(z) „${address.mail}” cím lekerül a listáról. A hozzá tartozó levelek megmaradnak.`,
+    });
+
+    if (!confirmed) {
         return;
     }
 

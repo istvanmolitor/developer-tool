@@ -56,9 +56,9 @@ class ProjectAttachmentController extends Controller
     {
         $attachment = $this->attachments->storeUploadedFile($project, $request->file('file'), 'upload', $request->user());
 
-        return redirect()
-            ->route('projects.attachments.index', $project)
-            ->with('status', "Csatolmány feltöltve: {$attachment->filename}.");
+        $this->toast("Csatolmány feltöltve: {$attachment->filename}.");
+
+        return redirect()->route('projects.attachments.index', $project);
     }
 
     /**
@@ -130,9 +130,9 @@ class ProjectAttachmentController extends Controller
         $attachment->incomingEmails()->detach();
         $this->attachmentRepository->delete($attachment);
 
-        return redirect()
-            ->route('projects.attachments.index', $project)
-            ->with('status', 'Csatolmány törölve.');
+        $this->toast('Csatolmány törölve.');
+
+        return redirect()->route('projects.attachments.index', $project);
     }
 
     /**
@@ -142,8 +142,8 @@ class ProjectAttachmentController extends Controller
     {
         $attachments = $this->attachments->syncProject($project);
 
-        return redirect()
-            ->route('projects.attachments.index', $project)
-            ->with('status', "{$attachments->count()} csatolmány betöltve a lemezről.");
+        $this->toast("{$attachments->count()} csatolmány betöltve a lemezről.");
+
+        return redirect()->route('projects.attachments.index', $project);
     }
 }

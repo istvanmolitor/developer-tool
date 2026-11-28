@@ -14,6 +14,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/composables/useConfirm";
 import agentContexts from "@/routes/agent-contexts";
 import projects from "@/routes/projects";
 import ProjectNav from "./ProjectNav.vue";
@@ -52,6 +53,8 @@ defineOptions({
         breadcrumbs: [{ title: "Projektek", href: projects.index().url }],
     },
 });
+
+const { confirm } = useConfirm();
 
 const NO_AGENT = "none";
 
@@ -111,12 +114,14 @@ function submit(): void {
     });
 }
 
-function destroy(): void {
-    if (
-        !window.confirm(
-            `Eltávolítod a(z) „${props.project.name}” projektet a listáról? A lemezen lévő fájlok megmaradnak.`,
-        )
-    ) {
+async function destroy(): Promise<void> {
+    const confirmed = await confirm({
+        title: "Eltávolítod a projektet?",
+        description: `A(z) „${props.project.name}” projekt lekerül a listáról. A lemezen lévő fájlok megmaradnak.`,
+        confirmLabel: "Eltávolítás",
+    });
+
+    if (!confirmed) {
         return;
     }
 

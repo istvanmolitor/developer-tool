@@ -47,6 +47,14 @@ Mind `auth` + `verified` mögött (`routes/web.php`), kivéve `/` (átirányít)
 | `projects/{p}/documentations` (resource + `sync`, `pdf`) | `DocumentationController` |
 | `projects/{p}/tasks` (resource + `run`, `comments`), `projects/{p}/task-changes` | `TaskController`, `TaskCommentController`, `TaskChangeController` |
 
+### Felület (Inertia/Vue)
+
+Közös elemek, amelyeket az `AppSidebarLayout`/`AppHeaderLayout` tesz be minden oldal alá:
+
+- **Toast**: minden sikeres (és sikertelen) művelet visszajelzése toast. A controller a `Controller::toast($message, $type)` segédmetódussal küldi (`Inertia::flash('toast', …)`, túléli az átirányítást is), a kliensen a `lib/flashToast.ts` adja át a `vue-sonner` `Toaster`-nek. Új controller-művelet írásakor ezt hívd — a `->with('status', …)` session-flasht a felület nem jeleníti meg. Tesztben a `assertToast($response, 'Üzenet')` segédfüggvény ellenőrzi.
+- **Hová térjen vissza egy művelet**: ha az a lap, amelyről a művelet indult, utána is létezik (lista-sorból törlés, státuszváltás, levélletöltés), a controller `back()`-kel válaszol, így a szűrők és a lapozás megmaradnak, és a felhasználó nem kerül át másik oldalra. Csak akkor adj meg konkrét útvonalat, ha az előző lap megszűnt (pl. egy elem saját oldaláról töröljük) vagy ha a művelet szándékosan visz tovább (űrlap mentése után a lista).
+- **Megerősítő ablak**: romboló művelet előtt a `components/ConfirmDialog.vue` (shadcn `Dialog`) kérdez, nem a böngésző `window.confirm`-ja. Használata az oldalon: `const { confirm } = useConfirm()` (`composables/useConfirm.ts`), majd `if (!(await confirm({ title, description }))) return;`. Az `Esc`, a „Mégse” és a kattintás az ablakon kívül egyaránt megszakítja a műveletet.
+
 ### Modellek (`app/Models`)
 
 `Project`, `Agent`, `AgentContext`, `PromptRun`, `Task`, `TaskComment`, `TaskChange`, `AgentMessage`, `Documentation`, `Mailbox`, `IncomingEmail`, `IncomingEmailAttachment`, `OutgoingEmail`, `Setting`, `User`. A sémát a `database/migrations` írja le.

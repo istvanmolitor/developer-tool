@@ -12,6 +12,7 @@ import { nextTick, onMounted, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/composables/useConfirm';
 import mailAddresses from '@/routes/mail-addresses';
 import mailboxes from '@/routes/mailboxes';
 
@@ -71,6 +72,8 @@ const promptRunStatusLabels: Record<string, string> = {
 };
 
 /** The message the list linked to, highlighted so it is findable in a long thread. */
+const { confirm } = useConfirm();
+
 const focusedId = ref<string | null>(null);
 const sendingId = ref<number | null>(null);
 
@@ -135,11 +138,18 @@ function send(message: ConversationMessage): void {
     );
 }
 
-function discard(message: ConversationMessage): void {
-    if (
-        !message.mailbox ||
-        !window.confirm('Elveted ezt a levelet? Nem megy ki a címzettnek.')
-    ) {
+async function discard(message: ConversationMessage): Promise<void> {
+    if (!message.mailbox) {
+        return;
+    }
+
+    const confirmed = await confirm({
+        title: 'Elveted a levelet?',
+        description: `A(z) „${message.subject || '(nincs tárgy)'}” levél törlődik, és nem megy ki a címzettnek.`,
+        confirmLabel: 'Elvetés',
+    });
+
+    if (!confirmed) {
         return;
     }
 

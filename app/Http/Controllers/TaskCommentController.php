@@ -19,6 +19,8 @@ class TaskCommentController extends Controller
             'body' => $request->validated('body'),
         ]);
 
-        return back()->with('status', 'Hozzászólás elmentve.');
+        $this->toast('Hozzászólás elmentve.');
+
+        return back();
     }
 }
