@@ -108,3 +108,27 @@ test('a user without a picture has no avatar route to serve', function () {
 
     $this->actingAs($user)->get(route('profile.avatar'))->assertNotFound();
 });
+
+test('a picture that is not square is stored as a centred square', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->patch(route('profile.update'), profileFormPayload($user, [
+        'avatar' => UploadedFile::fake()->image('szeles.jpg', 1200, 600),
+    ]));
+
+    $size = getimagesizefromstring(Storage::disk('local')->get($user->refresh()->avatar_path));
+
+    expect([$size[0], $size[1]])->toBe([512, 512]);
+});
+
+test('a picture smaller than the stored size keeps its own resolution', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->patch(route('profile.update'), profileFormPayload($user, [
+        'avatar' => UploadedFile::fake()->image('kicsi.png', 200, 300),
+    ]));
+
+    $size = getimagesizefromstring(Storage::disk('local')->get($user->refresh()->avatar_path));
+
+    expect([$size[0], $size[1]])->toBe([200, 200]);
+});

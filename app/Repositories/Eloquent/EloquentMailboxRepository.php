@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\Agent;
 use App\Models\Mailbox;
 use App\Repositories\Contracts\MailboxRepository;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +28,14 @@ class EloquentMailboxRepository extends EloquentRepository implements MailboxRep
             ])
             ->orderBy('name')
             ->get();
+    }
+
+    public function forAgent(Agent $agent): Collection
+    {
+        return $this->newQuery()
+            ->where('agent_id', $agent->id)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'is_active']);
     }
 
     public function toFetch(?string $identifier): Collection

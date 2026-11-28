@@ -4,6 +4,7 @@ use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Models\Agent;
 use App\Models\AgentMessage;
+use App\Models\Mailbox;
 use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\Task;
@@ -179,6 +180,24 @@ test('the agent profile shows the tools with their hungarian names', function ()
             ->where('tools.0.label', 'Fájl olvasása')
             ->where('tools.1.name', 'mcp__tasks__next-task')
             ->where('tools.1.label', 'A következő feladatom')
+        );
+});
+
+test('the agent profile lists the mailboxes the agent answers mail from', function () {
+    $agent = Agent::factory()->create();
+
+    $mailbox = Mailbox::factory()->create(['agent_id' => $agent->id, 'name' => 'Ugyfelszolgalat']);
+    $other = Mailbox::factory()->create(['name' => 'Masik fiok']);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('agents.profile', $agent))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Agents/Profile')
+            ->has('mailboxes', 1)
+            ->where('mailboxes.0.id', $mailbox->id)
+            ->where('mailboxes.0.name', $mailbox->name)
+            ->where('mailboxes.0.email', $mailbox->email)
+            ->whereNot('mailboxes.0.name', $other->name)
         );
 });
 

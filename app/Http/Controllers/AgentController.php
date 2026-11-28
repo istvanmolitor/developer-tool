@@ -13,6 +13,7 @@ use App\Models\Task;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentMessageRepository;
 use App\Repositories\Contracts\AgentRepository;
+use App\Repositories\Contracts\MailboxRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Services\AgentAvatarService;
 use App\Services\AgentSyncService;
@@ -101,15 +102,17 @@ class AgentController extends Controller
     }
 
     /**
-     * The agent's profile: its model, tools, source and system prompt.
+     * The agent's profile: its model, tools, mailboxes, source and system prompt.
      */
-    public function profile(Agent $agent): Response
+    public function profile(Agent $agent, MailboxRepository $mailboxes): Response
     {
         return Inertia::render('Agents/Profile', [
             'agent' => $agent,
             // The tools with their Hungarian names, so the profile shows what the
             // agent may do rather than the raw tool names.
             'tools' => $this->tools->describe($agent->tools),
+            // The mailboxes the agent answers mail from, each linking to its page.
+            'mailboxes' => $mailboxes->forAgent($agent),
         ]);
     }
 

@@ -134,3 +134,15 @@ test('the seeder draws a default picture for every agent that has none', functio
     expect($image)->not->toBeFalse()
         ->and(imagesx($image))->toBe(256);
 });
+
+test('an agent picture that is not square is stored as a centred square', function () {
+    $agent = Agent::factory()->create();
+
+    $this->post(route('agents.update', $agent), agentFormPayload($agent, [
+        'avatar' => UploadedFile::fake()->image('magas.jpg', 600, 1500),
+    ]));
+
+    $size = getimagesizefromstring(Storage::disk('local')->get($agent->refresh()->avatar_path));
+
+    expect([$size[0], $size[1]])->toBe([512, 512]);
+});

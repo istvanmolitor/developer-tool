@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { InertiaForm } from "@inertiajs/vue3";
 import type { AgentToolGroup } from "@/types";
-import { FileText, KeyRound, Plug, Trash2, Upload } from "@lucide/vue";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import AgentAvatar from "@/components/AgentAvatar.vue";
+import { FileText, KeyRound, Plug } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
+import AvatarPicker from "@/components/AvatarPicker.vue";
 import InputError from "@/components/InputError.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,42 +37,14 @@ const emit = defineEmits<{ submit: [] }>();
 
 const tab = ref<"general" | "permissions" | "mcp">("general");
 
-/** Preview of the picture just chosen, until the form is submitted. */
-const pickedAvatar = ref<string | null>(null);
-
-const avatarPreview = computed<string | null>(() => {
-    if (pickedAvatar.value !== null) {
-        return pickedAvatar.value;
-    }
-
-    return props.form.remove_avatar ? null : props.avatarUrl;
-});
-
-function onAvatarChange(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-
-    releasePreview();
-
+/** The picture the cropper produced; the form posts this file, not the original. */
+function onAvatarPicked(file: File | null): void {
     props.form.avatar = file;
-    props.form.remove_avatar = false;
-    pickedAvatar.value = file === null ? null : URL.createObjectURL(file);
 }
 
-function removeAvatar(): void {
-    releasePreview();
-
-    props.form.avatar = null;
-    props.form.remove_avatar = true;
+function onAvatarRemoved(removed: boolean): void {
+    props.form.remove_avatar = removed;
 }
-
-function releasePreview(): void {
-    if (pickedAvatar.value !== null) {
-        URL.revokeObjectURL(pickedAvatar.value);
-        pickedAvatar.value = null;
-    }
-}
-
-onBeforeUnmount(releasePreview);
 
 /** Claude Code's own tools and this application's MCP tools, each on its own tab. */
 const builtinGroups = computed(() =>
@@ -209,46 +181,15 @@ function isSelected(name: string): boolean {
             <div class="flex flex-col gap-5">
                 <div class="flex flex-col gap-2">
                     <Label>Profilkép</Label>
-                    <div class="flex items-center gap-3">
-                        <AgentAvatar
-                            :name="form.name || '?'"
-                            :src="avatarPreview"
-                            class="size-16"
-                        />
-                        <div class="flex flex-col items-start gap-1">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                as-child
-                            >
-                                <label for="avatar" class="cursor-pointer">
-                                    <Upload class="size-4" />
-                                    Kép feltöltése
-                                </label>
-                            </Button>
-                            <Button
-                                v-if="avatarPreview"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="text-destructive hover:text-destructive"
-                                @click="removeAvatar"
-                            >
-                                <Trash2 class="size-3.5" />
-                                Kép törlése
-                            </Button>
-                        </div>
-                        <input
-                            id="avatar"
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            class="sr-only"
-                            @change="onAvatarChange"
-                        />
-                    </div>
+                    <AvatarPicker
+                        :name="form.name"
+                        :src="avatarUrl"
+                        @update:file="onAvatarPicked"
+                        @update:remove="onAvatarRemoved"
+                    />
                     <p class="text-xs text-muted-foreground">
-                        JPG, PNG vagy WebP, legfeljebb 2 MB.
+                        JPG, PNG vagy WebP, legfeljebb 2 MB. Feltöltés után
+                        kivághatod, hogy az arc a kép közepére kerüljön.
                     </p>
                     <InputError :message="form.errors.avatar" />
                 </div>

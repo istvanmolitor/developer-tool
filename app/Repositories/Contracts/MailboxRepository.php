@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\Agent;
 use App\Models\Mailbox;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -19,6 +20,13 @@ interface MailboxRepository extends Repository
      * @return Collection<int, Mailbox>
      */
     public function allForIndex(): Collection;
+
+    /**
+     * The agent's own mailboxes, alphabetical — what its profile lists.
+     *
+     * @return Collection<int, Mailbox>
+     */
+    public function forAgent(Agent $agent): Collection;
 
     /**
      * The mailboxes to fetch: the one matching the given name or id, or every

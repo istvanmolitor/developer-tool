@@ -22,6 +22,8 @@ class UserAvatarService
      */
     public const DIRECTORY = 'user-avatars';
 
+    public function __construct(private AvatarImageService $images) {}
+
     /**
      * The disk the pictures are stored on.
      */
@@ -38,11 +40,23 @@ class UserAvatarService
     {
         $this->deleteFile($user);
 
-        $path = $file->storeAs(
-            self::DIRECTORY,
-            $user->id.'-'.Str::random(8).'.'.($file->guessExtension() ?? $file->getClientOriginalExtension()),
-            ['disk' => 'local'],
-        );
+        // Stored as the square the avatar is shown in, so the picture is never
+        // cut off-centre by the layout.
+        $square = $this->images->square($file);
+
+        $name = $user->id.'-'.Str::random(8);
+
+        if ($square === null) {
+            $path = $file->storeAs(
+                self::DIRECTORY,
+                $name.'.'.($file->guessExtension() ?? $file->getClientOriginalExtension()),
+                ['disk' => 'local'],
+            );
+        } else {
+            $path = self::DIRECTORY.'/'.$name.'.'.$square['extension'];
+
+            $path = $this->disk()->put($path, $square['bytes']) ? $path : false;
+        }
 
         if ($path === false) {
             throw new RuntimeException("Nem sikerült menteni a(z) „{$user->name}” felhasználó profilképét.");

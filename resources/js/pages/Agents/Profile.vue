@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Pencil, Trash2 } from '@lucide/vue';
+import { Mail, Pencil, Trash2 } from '@lucide/vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import agents from '@/routes/agents';
+import mailboxRoutes from '@/routes/mailboxes';
 import AgentNav from './AgentNav.vue';
 
 type Tool = {
@@ -29,9 +30,17 @@ type Agent = {
     source_path: string | null;
 };
 
+type Mailbox = {
+    id: number;
+    name: string;
+    email: string;
+    is_active: boolean;
+};
+
 const props = defineProps<{
     agent: Agent;
     tools: Tool[];
+    mailboxes: Mailbox[];
 }>();
 
 defineOptions({
@@ -96,6 +105,39 @@ function destroy(): void {
                         :src="agent.avatar_url"
                         class="size-20 self-center"
                     />
+
+                    <div v-if="mailboxes.length">
+                        <p class="text-xs font-medium text-muted-foreground">
+                            Postafiókok
+                        </p>
+                        <div class="mt-1 flex flex-col">
+                            <Link
+                                v-for="mailbox in mailboxes"
+                                :key="mailbox.id"
+                                :href="mailboxRoutes.show(mailbox.id).url"
+                                class="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-accent"
+                            >
+                                <Mail
+                                    class="size-4 shrink-0 text-muted-foreground"
+                                />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate font-medium">{{
+                                        mailbox.name
+                                    }}</span>
+                                    <span
+                                        class="block truncate text-xs text-muted-foreground"
+                                        >{{ mailbox.email }}</span
+                                    >
+                                </span>
+                                <Badge
+                                    v-if="!mailbox.is_active"
+                                    variant="outline"
+                                    class="shrink-0"
+                                    >inaktív</Badge
+                                >
+                            </Link>
+                        </div>
+                    </div>
 
                     <div>
                         <p class="text-xs font-medium text-muted-foreground">
