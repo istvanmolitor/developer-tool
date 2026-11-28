@@ -25,15 +25,39 @@ class EloquentPromptRunRepository extends EloquentRepository implements PromptRu
         return $this->newQuery()->where('status', PromptRunStatus::Pending)->count();
     }
 
-    public function paginatePending(int $perPage): LengthAwarePaginator
+    public function paginateFiltered(array $filters, string $sortColumn, string $sortDirection, int $perPage): LengthAwarePaginator
     {
         return $this->newQuery()
-            ->where('status', PromptRunStatus::Pending)
-            ->with(['project:id,name', 'agent:id,name'])
-            ->select(['id', 'agent_context_id', 'prompt', 'status', 'created_at'])
-            ->orderBy('id')
+            // The agent's columns carry its avatar: the picture's path and the
+            // `updated_at` the cache-busting URL is built from.
+            ->with(['project:id,name', 'agent:id,name,avatar_path,updated_at', 'task:id,title'])
+            // The output of a run can be megabytes long; the list never shows it.
+            ->select(['id', 'agent_context_id', 'prompt', 'status', 'exit_code', 'cost_usd', 'started_at', 'finished_at', 'created_at'])
+            ->when($filters['q'] !== '', fn (Builder $query) => $query->where('prompt', 'like', '%'.self::escapeLike($filters['q']).'%'))
+            ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when($filters['project'] !== null, fn (Builder $query) => $query->whereHas(
+                'agentContext',
+                fn (Builder $context) => $context->where('project_id', $filters['project']),
+            ))
+            ->when($filters['agent'] !== null, fn (Builder $query) => $query->whereHas(
+                'agentContext',
+                fn (Builder $context) => $context->where('agent_id', $filters['agent']),
+            ))
+            ->orderBy($sortColumn, $sortDirection)
+            // Runs sharing a value (the same second, or no cost at all) still
+            // come out in a stable order.
+            ->when($sortColumn !== 'id', fn (Builder $query) => $query->orderBy('id', 'desc'))
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    /**
+     * Neutralise the wildcards of a LIKE pattern, so a prompt containing "%"
+     * or "_" is searched for literally.
+     */
+    private static function escapeLike(string $term): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
     }
 
     public function deletePending(): int

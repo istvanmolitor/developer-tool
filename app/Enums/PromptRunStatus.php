@@ -17,10 +17,10 @@ enum PromptRunStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'Pending',
-            self::Running => 'Running',
-            self::Completed => 'Completed',
-            self::Failed => 'Failed',
+            self::Pending => 'Várakozik',
+            self::Running => 'Fut',
+            self::Completed => 'Kész',
+            self::Failed => 'Hibás',
         };
     }
 }

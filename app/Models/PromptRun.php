@@ -88,6 +88,17 @@ class PromptRun extends Model implements Searchable
     }
 
     /**
+     * The task this prompt works on, when its context is a task's conversation
+     * and not a chat, through its context.
+     *
+     * @return HasOneThrough<Task, AgentContext, $this>
+     */
+    public function task(): HasOneThrough
+    {
+        return $this->hasOneThrough(Task::class, AgentContext::class, 'id', 'id', 'agent_context_id', 'task_id');
+    }
+
+    /**
      * The user who started this run, if known, through its context.
      *
      * @return HasOneThrough<User, AgentContext, $this>

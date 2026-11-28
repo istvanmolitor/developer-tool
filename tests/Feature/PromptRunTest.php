@@ -6,6 +6,7 @@ use App\Models\Agent;
 use App\Models\AgentContext;
 use App\Models\Project;
 use App\Models\PromptRun;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -205,4 +206,149 @@ test('a chat cannot continue another user\'s or another project\'s context', fun
     }
 
     expect(PromptRun::count())->toBe(0);
+});
+
+test('the prompt page lists every run, newest first', function () {
+    $user = User::factory()->create();
+    $context = AgentContext::factory()->create(['project_id' => $this->alpha->id]);
+
+    $pending = PromptRun::factory()->create(['agent_context_id' => $context->id]);
+    $finished = PromptRun::factory()->completed()->create(['agent_context_id' => $context->id]);
+
+    $this->actingAs($user)
+        ->get(route('prompt-runs.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('PromptRuns/Index')
+            ->has('runs.data', 2)
+            ->where('runs.data.0.id', $finished->id)
+            ->where('runs.data.1.id', $pending->id)
+            ->where('pending_count', 1)
+            ->where('filters.sort', 'newest')
+        );
+});
+
+test('the prompt list can be sorted oldest first', function () {
+    $context = AgentContext::factory()->create(['project_id' => $this->alpha->id]);
+    $first = PromptRun::factory()->create(['agent_context_id' => $context->id]);
+    PromptRun::factory()->create(['agent_context_id' => $context->id]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['sort' => 'oldest']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('runs.data.0.id', $first->id)
+            ->where('filters.sort', 'oldest')
+        );
+});
+
+test('an unknown sort falls back to the default', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['sort' => 'nonsense']))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.sort', 'newest'));
+});
+
+test('the prompt list can be filtered by status', function () {
+    $context = AgentContext::factory()->create(['project_id' => $this->alpha->id]);
+    PromptRun::factory()->create(['agent_context_id' => $context->id]);
+    $finished = PromptRun::factory()->completed()->create(['agent_context_id' => $context->id]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['status' => PromptRunStatus::Completed->value]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('runs.data', 1)
+            ->where('runs.data.0.id', $finished->id)
+        );
+});
+
+test('the prompt list can be filtered by project and agent', function () {
+    $agent = Agent::factory()->create();
+    $otherProject = Project::factory()->create();
+
+    $wanted = PromptRun::factory()
+        ->inContext(['project_id' => $this->alpha->id, 'agent_id' => $agent->id])
+        ->create();
+    PromptRun::factory()->inContext(['project_id' => $this->alpha->id, 'agent_id' => null])->create();
+    PromptRun::factory()->inContext(['project_id' => $otherProject->id, 'agent_id' => $agent->id])->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['project' => $this->alpha->id, 'agent' => $agent->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('runs.data', 1)
+            ->where('runs.data.0.id', $wanted->id)
+            // The list shows the agent's profile picture next to its name.
+            ->where('runs.data.0.agent.name', $agent->name)
+            ->has('runs.data.0.agent.avatar_url')
+        );
+});
+
+test('the prompt list can be searched by prompt text', function () {
+    $context = AgentContext::factory()->create(['project_id' => $this->alpha->id]);
+    $wanted = PromptRun::factory()->create([
+        'agent_context_id' => $context->id,
+        'prompt' => 'Írj README fájlt a projekthez.',
+    ]);
+    PromptRun::factory()->create([
+        'agent_context_id' => $context->id,
+        'prompt' => 'Javítsd a teszteket.',
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['q' => 'readme']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('runs.data', 1)
+            ->where('runs.data.0.id', $wanted->id)
+        );
+});
+
+test('the prompt list is paginated', function () {
+    $context = AgentContext::factory()->create(['project_id' => $this->alpha->id]);
+    PromptRun::factory()->count(21)->create(['agent_context_id' => $context->id]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['page' => 2]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('runs.data', 1)
+            ->where('runs.total', 21)
+            ->where('runs.current_page', 2)
+        );
+});
+
+test('a run started from a task carries its task, a chat does not', function () {
+    $task = Task::factory()->for($this->alpha)->create(['title' => 'README írása']);
+
+    $ofTask = PromptRun::factory()
+        ->inContext(['project_id' => $this->alpha->id, 'task_id' => $task->id])
+        ->create();
+    $chat = PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('prompt-runs.index', ['sort' => 'oldest']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('runs.data.0.id', $ofTask->id)
+            ->where('runs.data.0.task.id', $task->id)
+            ->where('runs.data.0.task.title', 'README írása')
+            ->where('runs.data.1.id', $chat->id)
+            ->where('runs.data.1.task', null)
+        );
+});
+
+test('the details endpoint returns the run output', function () {
+    $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create([
+        'output' => 'Kész a README.',
+        'error_output' => 'figyelmeztetés',
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->getJson(route('prompt-runs.show', $run))
+        ->assertOk()
+        ->assertExactJson([
+            'id' => $run->id,
+            'output' => 'Kész a README.',
+            'error_output' => 'figyelmeztetés',
+        ]);
+});
+
+test('guests cannot read a run output', function () {
+    $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create();
+
+    $this->getJson(route('prompt-runs.show', $run))->assertUnauthorized();
 });

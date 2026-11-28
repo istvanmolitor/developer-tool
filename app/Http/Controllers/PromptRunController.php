@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PromptRunStatus;
 use App\Http\Requests\StorePromptRunRequest;
 use App\Models\AgentContext;
 use App\Models\Project;
+use App\Models\PromptRun;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentRepository;
+use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\PromptRunRepository;
 use App\Repositories\Contracts\SettingRepository;
 use App\Services\ClaudePromptRunner;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,39 +22,144 @@ use Inertia\Response;
 class PromptRunController extends Controller
 {
     /**
-     * How many pending runs the queue page lists per page.
+     * How many runs the prompt page lists per page.
      */
     private const PER_PAGE = 20;
+
+    /**
+     * The sort keys offered on the page mapped to the column and direction
+     * they order by. The first key is the default.
+     */
+    private const SORTS = [
+        'newest' => ['id', 'desc'],
+        'oldest' => ['id', 'asc'],
+        'cost' => ['cost_usd', 'desc'],
+    ];
+
+    /**
+     * Hungarian labels for the sort keys, in the order they appear.
+     *
+     * @var array<string, string>
+     */
+    private const SORT_LABELS = [
+        'newest' => 'Legújabb elöl',
+        'oldest' => 'Legrégebbi elöl',
+        'cost' => 'Legdrágább elöl',
+    ];
 
     public function __construct(
         private ClaudePromptRunner $runner,
         private AgentContextRepository $agentContexts,
         private AgentRepository $agents,
+        private ProjectRepository $projects,
         private PromptRunRepository $promptRuns,
         private SettingRepository $settings,
     ) {}
 
     /**
-     * Show the prompt queue: the runs still waiting to execute, the global pause
-     * switch, and the controls to pause/clear them.
+     * Show every prompt run — filterable by free text, status, project and
+     * agent, sortable and paginated — together with the global pause switch
+     * and the control that clears the still waiting ones.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $filters = [
+            'q' => trim($request->string('q')->toString()),
+            'status' => PromptRunStatus::tryFrom($request->string('status')->toString())?->value,
+            'project' => $request->integer('project') ?: null,
+            'agent' => $request->integer('agent') ?: null,
+        ];
+
+        $sort = $this->resolveSort($request->string('sort')->toString());
+        [$sortColumn, $sortDirection] = self::SORTS[$sort];
+
         return Inertia::render('PromptRuns/Index', [
-            'runs' => $this->promptRuns->paginatePending(self::PER_PAGE),
+            'runs' => $this->promptRuns->paginateFiltered($filters, $sortColumn, $sortDirection, self::PER_PAGE),
+            'filters' => [...$filters, 'sort' => $sort],
+            'statuses' => $this->statusOptions(),
+            'projects' => $this->projectOptions(),
+            'agents' => $this->agentOptions(),
+            'sorts' => $this->sortOptions(),
+            'pending_count' => $this->promptRuns->pendingCount(),
             'paused' => $this->settings->flag('pause_prompt_runs'),
         ]);
     }
 
-    /**
-     * Flip the global pause switch. While on, pending runs stay queued without
-     * executing; turning it off lets the worker pick them up again.
-     */
-    public function pause(Request $request): RedirectResponse
+    private function resolveSort(string $sort): string
     {
-        $this->settings->setFlag('pause_prompt_runs', $request->boolean('paused'));
+        return array_key_exists($sort, self::SORTS) ? $sort : array_key_first(self::SORTS);
+    }
 
-        return back();
+    /**
+     * Sort keys with Hungarian labels for the frontend select.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function sortOptions(): array
+    {
+        return array_map(
+            fn (string $key, string $label): array => ['value' => $key, 'label' => $label],
+            array_keys(self::SORT_LABELS),
+            array_values(self::SORT_LABELS),
+        );
+    }
+
+    /**
+     * Run statuses with Hungarian labels for the status filter and the badges.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function statusOptions(): array
+    {
+        return array_map(
+            fn (PromptRunStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
+            PromptRunStatus::cases(),
+        );
+    }
+
+    /**
+     * Projects for the project filter.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    private function projectOptions(): array
+    {
+        $options = [];
+
+        foreach ($this->projects->allOrderedByName(['id', 'name']) as $project) {
+            $options[] = ['id' => $project->id, 'name' => $project->name];
+        }
+
+        return $options;
+    }
+
+    /**
+     * Agents for the agent filter.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    private function agentOptions(): array
+    {
+        $options = [];
+
+        foreach ($this->agents->allOrderedByName(['id', 'name']) as $agent) {
+            $options[] = ['id' => $agent->id, 'name' => $agent->name];
+        }
+
+        return $options;
+    }
+
+    /**
+     * The answer of a single run, as JSON for the details modal. The list
+     * leaves the output out of its payload, so the modal asks for it here.
+     */
+    public function show(PromptRun $promptRun): JsonResponse
+    {
+        return response()->json([
+            'id' => $promptRun->id,
+            'output' => $promptRun->output,
+            'error_output' => $promptRun->error_output,
+        ]);
     }
 
     /**

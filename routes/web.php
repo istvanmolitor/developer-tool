@@ -40,11 +40,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('app-settings', [SettingController::class, 'edit'])->name('app-settings.edit');
     Route::patch('app-settings', [SettingController::class, 'update'])->name('app-settings.update');
 
-    // The prompt queue: the runs still waiting to execute, the global pause
-    // switch that holds them, and the control to clear them out.
+    // Every prompt run: filterable, sortable, paginated, with the control that
+    // clears the ones still waiting. The pause switch lives in the settings.
     Route::get('prompt-runs', [PromptRunController::class, 'index'])->name('prompt-runs.index');
-    Route::patch('prompt-runs/pause', [PromptRunController::class, 'pause'])->name('prompt-runs.pause');
     Route::delete('prompt-runs/pending', [PromptRunController::class, 'clearPending'])->name('prompt-runs.clear');
+    // The run's answer, fetched by the details modal — the list itself never
+    // carries the output, which can be megabytes long.
+    Route::get('prompt-runs/{promptRun}', [PromptRunController::class, 'show'])->name('prompt-runs.show');
 
     // Refresh the agents from their definition files on disk.
     Route::post('agents/sync', [AgentController::class, 'sync'])->name('agents.sync');
