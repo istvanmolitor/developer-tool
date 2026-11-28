@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\Queue;
 /**
  * Az auto_run (automatikus átadás) viselkedése a TaskService-en át.
  *
- * A lényeg a hurokmentesség: futást csak valódi átadás indít (a feladat egy
- * másik agenthez kerül), a dolgozó agent saját módosítása (státusz, komment)
- * SOHA nem indítja újra a futást. Az auto_run csak KAPU: ha false, nincs futás.
+ * A lényeg a hurokmentesség: futást csak valódi átadás indít — a feladat egy
+ * másik agenthez kerül, vagy az auto_run most kapcsol be (false → true) —, a
+ * dolgozó agent saját módosítása (státusz, komment) SOHA nem indítja újra a
+ * futást. Az auto_run egyben KAPU is: ha false, nincs futás.
  */
 beforeEach(function () {
     $this->projectsPath = sys_get_temp_dir().'/dev-tool-'.uniqid();
@@ -148,7 +149,7 @@ test('ugyanaz az agent saját feladatán státuszt vált: nem indul új futás (
     Queue::assertNothingPushed();
 });
 
-test('auto_run puszta bekapcsolása (agent-váltás nélkül) nem indít futást — az auto_run csak kapu', function () {
+test('auto_run bekapcsolása (agent-váltás nélkül) futást indít, ha a feladat állapota megfelelő', function () {
     $agent = Agent::factory()->create();
 
     $task = Task::factory()->create([
@@ -158,9 +159,91 @@ test('auto_run puszta bekapcsolása (agent-váltás nélkül) nem indít futást
         'auto_run' => false,
     ]);
 
-    // Az auto_run csak engedélyez; futást a (másik) agenthez kerülés indít, nem a
-    // kapcsoló felkapcsolása. Itt az agent nem változik, ezért nincs futás.
+    // A kapcsoló false → true billenése maga is átadás: a feladat futtatható
+    // státuszban van és van agentje, ezért a futtatási prompt sorba kerül.
     $this->service->update($task, ['auto_run' => true]);
+
+    expect(PromptRun::count())->toBe(1)
+        ->and(PromptRun::sole()->agentContext->agent_id)->toBe($agent->id)
+        ->and($task->refresh()->status)->toBe(TaskStatus::InProgress);
+
+    Queue::assertPushed(RunClaudePrompt::class, 1);
+});
+
+test('auto_run bekapcsolása agent nélkül nem indít futást', function () {
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => null,
+        'status' => TaskStatus::Todo,
+        'auto_run' => false,
+    ]);
+
+    $this->service->update($task, ['auto_run' => true]);
+
+    expect(PromptRun::count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('auto_run bekapcsolása piszkozaton nem indít futást (nem futtatható státusz)', function () {
+    $agent = Agent::factory()->create();
+
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::Draft,
+        'auto_run' => false,
+    ]);
+
+    $this->service->update($task, ['auto_run' => true]);
+
+    expect(PromptRun::count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('auto_run bekapcsolása lezárt feladaton nem indít futást (terminális státusz)', function () {
+    $agent = Agent::factory()->create();
+
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::Closed,
+        'auto_run' => false,
+    ]);
+
+    $this->service->update($task, ['auto_run' => true]);
+
+    expect(PromptRun::count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('már bekapcsolt auto_run mellett a mentés nem billenti a kapcsolót, ezért nem indít futást', function () {
+    $agent = Agent::factory()->create();
+
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::Todo,
+        'auto_run' => true,
+    ]);
+
+    // Az auto_run értéke nem változik (true → true), az agent sem: nincs átadás.
+    $this->service->update($task, ['auto_run' => true, 'description' => 'Pontosítás.']);
+
+    expect(PromptRun::count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('auto_run kikapcsolása nem indít futást', function () {
+    $agent = Agent::factory()->create();
+
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::Todo,
+        'auto_run' => true,
+    ]);
+
+    $this->service->update($task, ['auto_run' => false]);
 
     expect(PromptRun::count())->toBe(0);
     Queue::assertNothingPushed();

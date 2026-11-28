@@ -84,7 +84,7 @@ class TaskService
 
         // Egy frissen létrehozott feladat abban a pillanatban átadódik a felelős
         // agentnek, amint agenttel együtt születik meg.
-        $this->autoRun($task, handedOff: $task->agent_id !== null);
+        $this->autoRun($task, triggered: $task->agent_id !== null);
 
         return $task;
     }
@@ -98,13 +98,14 @@ class TaskService
     {
         $task = $this->tasks->update($task, $attributes);
 
-        // Átadásnak KIZÁRÓLAG az számít, ha a feladat egy (másik) agenthez kerül,
-        // azaz az agent_id változik. Az auto_run csak KAPU (lásd autoRun()), nem
-        // kiváltó ok: a változását itt szándékosan NEM nézzük — önmagában a
-        // be-/kikapcsolása nem indít futást. Minden más módosítás (amit a dolgozó
-        // agent a saját feladatán végez: státusz, komment, leírás) érintetlenül
-        // hagyja az agent_id-t, ezért nem indít újra futást — így nincs önhurok.
-        $this->autoRun($task, handedOff: $task->wasChanged('agent_id'));
+        // Két dolog indíthat futást. Az egyik, ha a feladat egy (másik) agenthez
+        // kerül, azaz az agent_id változik. A másik, ha az auto_run MOST kapcsolt
+        // be: a wasChanged('auto_run') az autoRun() kapujával együtt pontosan a
+        // false → true átmenetet jelenti, és a kapcsoló ekkor egyszer billen, ezért
+        // ez sem hurkol. Minden más módosítás (amit a dolgozó agent a saját
+        // feladatán végez: státusz, komment, leírás) érintetlenül hagyja mindkettőt,
+        // ezért nem indít újra futást — így nincs önhurok.
+        $this->autoRun($task, triggered: $task->wasChanged('agent_id') || $task->wasChanged('auto_run'));
 
         return $task;
     }
@@ -127,30 +128,31 @@ class TaskService
 
     /**
      * A feladat automatikus átadása az agentjének, ha a feladat engedi (auto_run),
-     * és ez a módosítás valódi átadás volt. Ez az EGYETLEN út, ami magától futást
-     * indít, ezért az itteni őrfeltételek azok, amik megakadályozzák a hurkot:
+     * és ez a módosítás valóban indító esemény volt. Ez az EGYETLEN út, ami magától
+     * futást indít, ezért az itteni őrfeltételek azok, amik megakadályozzák a hurkot:
      *
      *  - Az auto_run a KAPU: ha false, itt azonnal kilépünk, és bármi is változott,
      *    SOHA nem jön létre prompt/futás.
-     *  - A $handedOff csak akkor igaz, ha a feladat egy (másik) agenthez került
-     *    (az agent_id változott) — sosem egy státuszváltásra, kommentre vagy más
-     *    szerkesztésre, amit a dolgozó agent a saját feladatán végez. Egy agent
-     *    tehát nem tudja saját magát újraindítani; futás csak akkor indul, ha a
-     *    feladatot EGY MÁSIK agentnek adja át.
+     *  - A $triggered csak két esetben igaz: ha a feladat egy (másik) agenthez
+     *    került (az agent_id változott), vagy ha az auto_run most billent át
+     *    (a kapuval együtt: false → true). SOHA nem igaz egy státuszváltásra,
+     *    kommentre vagy más szerkesztésre, amit a dolgozó agent a saját feladatán
+     *    végez — egy agent tehát nem tudja saját magát körbe-indítani: a kapcsoló
+     *    bekapcsolása egyszer billen, utána a további mentések nem változtatják.
      *  - A feladatnak futtatható státuszban kell lennie (nem piszkozat és nem
      *    lezárt), és kell lennie agentnek, aki megkapja.
      *
      * A lenti run() az in_progress státuszt közvetlenül a repón át írja, kikerülve
      * a fenti update()-et, így az az írás sosem lép vissza ebbe az őrbe.
      */
-    private function autoRun(Task $task, bool $handedOff): void
+    private function autoRun(Task $task, bool $triggered): void
     {
         // Kapu: auto_run == false → sosem jön létre prompt, bármi is változott.
         if (! $task->auto_run) {
             return;
         }
 
-        if (! $handedOff || $task->agent_id === null || ! $task->status->isRunnable()) {
+        if (! $triggered || $task->agent_id === null || ! $task->status->isRunnable()) {
             return;
         }
 

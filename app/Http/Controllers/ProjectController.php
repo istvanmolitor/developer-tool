@@ -52,6 +52,13 @@ class ProjectController extends Controller
 
     public function show(Project $project): Response
     {
+        $project->loadCount([
+            'tasks',
+            'documents',
+            'attachments',
+            'promptRuns as runs_count',
+        ]);
+
         return Inertia::render('Projects/Show', [
             'project' => $project,
             'last_run_at' => $project->promptRuns()->max('prompt_runs.created_at'),

@@ -2,8 +2,11 @@
 
 use App\Enums\ProjectProvisionStatus;
 use App\Jobs\ProvisionProject;
+use App\Models\Attachment;
+use App\Models\Document;
 use App\Models\Project;
 use App\Models\PromptRun;
+use App\Models\Task;
 use App\Models\User;
 use Database\Seeders\ProjectSeeder;
 use Illuminate\Support\Facades\Queue;
@@ -53,6 +56,26 @@ test('a project can be viewed with the time of its last run', function () {
             ->where('project.name', 'alpha')
             ->where('last_run_at', fn ($value) => $value !== null
                 && $run->created_at->equalTo($value))
+        );
+});
+
+test('the project overview counts its tasks, documents, attachments and runs', function () {
+    Task::factory()->count(2)->create(['project_id' => $this->alpha->id]);
+    Document::factory()->create(['project_id' => $this->alpha->id]);
+    Attachment::factory()->count(3)->create(['project_id' => $this->alpha->id]);
+    PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create();
+    // Another project's rows must stay out of the counts.
+    Task::factory()->create(['project_id' => $this->beta->id]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('projects.show', $this->alpha))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Projects/Show')
+            ->where('project.tasks_count', 2)
+            ->where('project.documents_count', 1)
+            ->where('project.attachments_count', 3)
+            ->where('project.runs_count', 1)
         );
 });
 
