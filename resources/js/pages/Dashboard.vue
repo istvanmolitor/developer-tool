@@ -1,30 +1,32 @@
 <script setup lang="ts">
-import { Head, Link, usePoll } from "@inertiajs/vue3";
+import { Head, Link, usePoll } from '@inertiajs/vue3';
 import {
+    ArrowUpRight,
     Clock,
     Info,
     ListTodo,
     Loader2,
     Terminal,
     Wallet,
-} from "@lucide/vue";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import DashboardChat from "@/components/DashboardChat.vue";
-import type { DashboardChatData } from "@/components/DashboardChat.vue";
-import DashboardChatContexts from "@/components/DashboardChatContexts.vue";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+} from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import DashboardCardHeader from '@/components/DashboardCardHeader.vue';
+import DashboardChat from '@/components/DashboardChat.vue';
+import type { DashboardChatData } from '@/components/DashboardChat.vue';
+import DashboardChatContexts from '@/components/DashboardChatContexts.vue';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
-import { dashboard } from "@/routes";
-import { edit as appSettings } from "@/routes/app-settings";
-import { index as promptRuns } from "@/routes/prompt-runs";
-import tasks from "@/routes/tasks";
+} from '@/components/ui/dialog';
+import { dashboard } from '@/routes';
+import { edit as appSettings } from '@/routes/app-settings';
+import { index as promptRuns } from '@/routes/prompt-runs';
+import tasks from '@/routes/tasks';
 
 type CostWindow = {
     cost: number;
@@ -59,8 +61,8 @@ const props = defineProps<{
 }>();
 
 const costWindows = computed(() => [
-    { key: "daily", label: "Ma", window: props.costStats.daily },
-    { key: "weekly", label: "Ezen a héten", window: props.costStats.weekly },
+    { key: 'daily', label: 'Ma', window: props.costStats.daily },
+    { key: 'weekly', label: 'Ezen a héten', window: props.costStats.weekly },
 ]);
 
 /** How full the limit is, capped at 100% so the bar never overflows. */
@@ -82,14 +84,14 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: "Vezérlőpult",
+                title: 'Vezérlőpult',
                 href: dashboard(),
             },
         ],
     },
 });
 
-usePoll(4000, { only: ["promptQueue", "chat", "costStats"] });
+usePoll(4000, { only: ['promptQueue', 'chat', 'costStats'] });
 
 // Ticks every second so the elapsed time of a running prompt counts up live.
 const now = ref(Date.now());
@@ -103,7 +105,7 @@ onBeforeUnmount(() => clearInterval(ticker));
 
 function elapsed(since: string | null): string {
     if (since === null) {
-        return "—";
+        return '—';
     }
 
     const seconds = Math.max(
@@ -132,72 +134,114 @@ function elapsed(since: string | null): string {
         <div
             class="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:col-span-1 xl:min-h-0 xl:overflow-y-auto"
         >
-            <Card>
-                <CardHeader>
-                    <CardTitle class="flex items-center gap-2 text-base">
+            <Card class="gap-0 overflow-hidden py-0">
+                <DashboardCardHeader title="Promptok állapota">
+                    <template #icon>
                         <Terminal class="size-4" />
-                        <Link :href="promptRuns().url" class="hover:underline">
-                            Prompt sor
-                        </Link>
-                        <span
-                            v-if="promptQueue.queued_count > 0"
-                            class="text-xs font-normal text-muted-foreground"
-                        >
-                            {{ promptQueue.queued_count }} várakozik
-                        </span>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent class="flex flex-col gap-2">
-                    <div
-                        v-if="promptQueue.running.length === 0"
-                        class="flex items-center gap-2 text-sm text-muted-foreground"
-                    >
-                        <Loader2 class="size-4 shrink-0" />
-                        Jelenleg nem fut prompt.
-                    </div>
-
-                    <div
-                        v-for="run in promptQueue.running"
-                        :key="run.id"
-                        class="flex items-center gap-2"
-                    >
-                        <Loader2
-                            class="size-4 shrink-0 animate-spin text-ai-foreground"
-                        />
-                        <span
-                            class="min-w-0 flex-1 truncate text-sm font-medium"
-                        >
-                            {{ run.prompt }}
-                        </span>
-                        <span
-                            class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
-                        >
-                            <Clock class="size-3" />
-                            {{ elapsed(run.started_at) }}
-                        </span>
+                    </template>
+                    <template #action>
                         <Button
                             variant="ghost"
                             size="icon-sm"
-                            class="shrink-0"
-                            title="Prompt részletei"
-                            @click="selectedRun = run"
+                            title="Promptok megnyitása"
+                            as-child
                         >
-                            <Info class="size-4" />
+                            <Link :href="promptRuns().url">
+                                <ArrowUpRight class="size-4" />
+                            </Link>
                         </Button>
+                    </template>
+                </DashboardCardHeader>
+                <CardContent class="flex flex-col gap-4 py-4">
+                    <div class="flex gap-6">
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs text-muted-foreground">
+                                Fut
+                            </span>
+                            <span
+                                class="text-2xl leading-none font-bold text-ai-foreground tabular-nums"
+                            >
+                                {{ promptQueue.running.length }}
+                            </span>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs text-muted-foreground">
+                                Várakozik
+                            </span>
+                            <span
+                                class="text-2xl leading-none font-bold tabular-nums"
+                            >
+                                {{ promptQueue.queued_count }}
+                            </span>
+                        </div>
                     </div>
+
+                    <p
+                        v-if="promptQueue.running.length === 0"
+                        class="border-t pt-4 text-sm text-muted-foreground"
+                    >
+                        Jelenleg nem fut prompt.
+                    </p>
+
+                    <ul v-else class="flex flex-col divide-y border-t">
+                        <li
+                            v-for="run in promptQueue.running"
+                            :key="run.id"
+                            class="flex items-start gap-2 py-3"
+                        >
+                            <Loader2
+                                class="mt-0.5 size-4 shrink-0 animate-spin text-ai-foreground"
+                            />
+                            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span class="truncate text-sm font-medium">
+                                    {{ run.prompt }}
+                                </span>
+                                <span
+                                    class="truncate text-xs text-muted-foreground"
+                                >
+                                    {{ run.agent?.name ?? 'nincs agent' }} ·
+                                    {{ run.project?.name ?? '—' }}
+                                </span>
+                            </div>
+                            <span
+                                class="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums"
+                            >
+                                <Clock class="size-3" />
+                                {{ elapsed(run.started_at) }}
+                            </span>
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                class="-mt-1 shrink-0"
+                                title="Prompt részletei"
+                                @click="selectedRun = run"
+                            >
+                                <Info class="size-4" />
+                            </Button>
+                        </li>
+                    </ul>
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle class="flex items-center gap-2 text-base">
+            <Card class="gap-0 overflow-hidden py-0">
+                <DashboardCardHeader title="Költés">
+                    <template #icon>
                         <Wallet class="size-4" />
-                        <Link :href="appSettings().url" class="hover:underline">
-                            Költés
-                        </Link>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent class="flex flex-col gap-4">
+                    </template>
+                    <template #action>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            title="Költési beállítások megnyitása"
+                            as-child
+                        >
+                            <Link :href="appSettings().url">
+                                <ArrowUpRight class="size-4" />
+                            </Link>
+                        </Button>
+                    </template>
+                </DashboardCardHeader>
+                <CardContent class="flex flex-col gap-4 py-4">
                     <div
                         v-for="item in costWindows"
                         :key="item.key"
@@ -254,16 +298,25 @@ function elapsed(since: string | null): string {
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle class="flex items-center gap-2 text-base">
+            <Card class="gap-0 overflow-hidden py-0">
+                <DashboardCardHeader title="Feladatok">
+                    <template #icon>
                         <ListTodo class="size-4" />
-                        <Link :href="tasks.index().url" class="hover:underline">
-                            Feladatok
-                        </Link>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent class="flex gap-6">
+                    </template>
+                    <template #action>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            title="Feladatok megnyitása"
+                            as-child
+                        >
+                            <Link :href="tasks.index().url">
+                                <ArrowUpRight class="size-4" />
+                            </Link>
+                        </Button>
+                    </template>
+                </DashboardCardHeader>
+                <CardContent class="flex gap-6 py-4">
                     <div class="flex flex-col gap-1">
                         <span class="text-xs text-muted-foreground">
                             Összes
@@ -295,8 +348,8 @@ function elapsed(since: string | null): string {
             <DialogHeader>
                 <DialogTitle>Futó prompt</DialogTitle>
                 <DialogDescription>
-                    {{ selectedRun?.agent?.name ?? "nincs agent" }} ·
-                    {{ selectedRun?.project?.name ?? "—" }} ·
+                    {{ selectedRun?.agent?.name ?? 'nincs agent' }} ·
+                    {{ selectedRun?.project?.name ?? '—' }} ·
                     {{ elapsed(selectedRun?.started_at ?? null) }}
                 </DialogDescription>
             </DialogHeader>

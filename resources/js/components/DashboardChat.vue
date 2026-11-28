@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { Link, router, useForm } from "@inertiajs/vue3";
-import { FolderGit2, MessageSquare } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
-import AgentSelect, { type AgentOption } from "@/components/AgentSelect.vue";
-import ChatPanel from "@/components/ChatPanel.vue";
-import InputError from "@/components/InputError.vue";
-import type { ChatPromptRun } from "@/components/PromptRunMessage.vue";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { FolderGit2, MessageSquare } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import AgentSelect, { type AgentOption } from '@/components/AgentSelect.vue';
+import ChatPanel from '@/components/ChatPanel.vue';
+import DashboardCardHeader from '@/components/DashboardCardHeader.vue';
+import InputError from '@/components/InputError.vue';
+import type { ChatPromptRun } from '@/components/PromptRunMessage.vue';
+import { Card, CardContent } from '@/components/ui/card';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import { dashboard } from "@/routes";
-import agentContexts from "@/routes/agent-contexts";
-import projectRoutes from "@/routes/projects";
+} from '@/components/ui/select';
+import { dashboard } from '@/routes';
+import agentContexts from '@/routes/agent-contexts';
+import projectRoutes from '@/routes/projects';
 
 export type RecentContext = {
     id: number;
@@ -42,10 +43,10 @@ const props = defineProps<{
     chat: DashboardChatData;
 }>();
 
-const NO_AGENT = "none";
+const NO_AGENT = 'none';
 
 // reka-ui's Select works with string values.
-const selectedProject = ref<string>(props.chat.project ?? "");
+const selectedProject = ref<string>(props.chat.project ?? '');
 const selectedAgent = ref<string>(
     props.chat.agent_id === null ? NO_AGENT : String(props.chat.agent_id),
 );
@@ -54,7 +55,7 @@ const selectedAgent = ref<string>(
 watch(
     () => [props.chat.project, props.chat.agent_id] as const,
     ([project, agentId]) => {
-        selectedProject.value = project ?? "";
+        selectedProject.value = project ?? '';
         selectedAgent.value = agentId === null ? NO_AGENT : String(agentId);
     },
 );
@@ -78,7 +79,7 @@ function showSelectedConversation(): void {
                     : selectedAgent.value,
         },
         {
-            only: ["chat"],
+            only: ['chat'],
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -87,7 +88,7 @@ function showSelectedConversation(): void {
 }
 
 function onProjectChange(project: unknown): void {
-    selectedProject.value = String(project ?? "");
+    selectedProject.value = String(project ?? '');
     showSelectedConversation();
 }
 
@@ -97,7 +98,7 @@ function onAgentChange(agent: unknown): void {
 }
 
 const form = useForm({
-    prompt: "",
+    prompt: '',
     agent_id: null as number | null,
     agent_context_id: null as number | null,
 });
@@ -116,7 +117,7 @@ function submit(): void {
 
     form.post(projectRoutes.runs.store(selectedProject.value).url, {
         preserveScroll: true,
-        onSuccess: () => form.reset("prompt"),
+        onSuccess: () => form.reset('prompt'),
     });
 }
 
@@ -148,12 +149,11 @@ function startNewContext(): void {
 
 <template>
     <Card class="gap-0 overflow-hidden py-0 xl:min-h-0">
-        <CardHeader class="gap-0 border-b py-3 [.border-b]:pb-3">
-            <CardTitle class="flex items-center gap-2 text-base">
+        <DashboardCardHeader title="Chat">
+            <template #icon>
                 <MessageSquare class="size-4" />
-                Chat
-            </CardTitle>
-        </CardHeader>
+            </template>
+        </DashboardCardHeader>
 
         <CardContent class="flex flex-col p-0 xl:min-h-0 xl:flex-1">
             <ChatPanel
