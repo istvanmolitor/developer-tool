@@ -11,6 +11,8 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
+    <!-- No outer margin: the distance to the next block comes from the page
+         container's `gap`, so every page keeps the same rhythm. -->
     <header :class="variant === 'small' ? '' : 'space-y-0.5'">
         <h2
             :class="

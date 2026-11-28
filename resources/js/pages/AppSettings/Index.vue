@@ -39,7 +39,7 @@ function submit(): void {
 <template>
     <Head title="Beállítások" />
 
-    <div class="px-4 py-6">
+    <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <Heading
             title="Beállítások"
             description="Az alkalmazás általános beállításai."

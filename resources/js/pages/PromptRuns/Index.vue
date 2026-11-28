@@ -80,14 +80,14 @@ function preview(prompt: string): string {
 <template>
     <Head title="Prompt sor" />
 
-    <div class="px-4 py-6">
+    <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <Heading
             title="Prompt sor"
             description="A sorban álló, még le nem futott promptok."
         />
 
         <div
-            class="mb-6 flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+            class="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
         >
             <div class="flex items-start gap-2">
                 <Checkbox
@@ -142,7 +142,7 @@ function preview(prompt: string): string {
             </Dialog>
         </div>
 
-        <Badge v-if="props.paused" variant="secondary" class="mb-4">
+        <Badge v-if="props.paused" variant="secondary" class="w-fit">
             A futtatás szüneteltetve
         </Badge>
 
@@ -189,9 +189,7 @@ function preview(prompt: string): string {
             </TableBody>
         </Table>
 
-        <div class="mt-4">
-            <PaginationBar :paginator="props.runs" noun="prompt" />
-        </div>
+        <PaginationBar :paginator="props.runs" noun="prompt" />
     </div>
 
     <Dialog

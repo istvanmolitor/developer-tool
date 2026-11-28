@@ -33,7 +33,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
 
 <template>
-    <div class="px-4 py-6">
+    <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <Heading
             title="Beállítások"
             description="A profil és a fiók beállításainak kezelése"
