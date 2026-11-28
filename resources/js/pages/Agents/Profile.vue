@@ -100,11 +100,18 @@ function destroy(): void {
                     <CardTitle class="text-base">Adatok</CardTitle>
                 </CardHeader>
                 <CardContent class="flex flex-col gap-5 text-sm">
-                    <AgentAvatar
-                        :name="agent.name"
-                        :src="agent.avatar_url"
-                        class="size-20 self-center"
-                    />
+                    <div class="flex flex-col items-center gap-3">
+                        <AgentAvatar
+                            :name="agent.name"
+                            :src="agent.avatar_url"
+                            class="size-36 text-2xl"
+                        />
+                        <p
+                            class="text-center text-2xl font-semibold tracking-tight text-balance"
+                        >
+                            {{ agent.name }}
+                        </p>
+                    </div>
 
                     <div v-if="mailboxes.length">
                         <p class="text-xs font-medium text-muted-foreground">
