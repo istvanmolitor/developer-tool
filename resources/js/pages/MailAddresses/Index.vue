@@ -15,6 +15,15 @@ import PaginationBar from '@/components/PaginationBar.vue';
 import type { Paginator } from '@/components/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableEmpty,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { useListFilters } from '@/composables/useListFilters';
 import mailAddressRoutes from '@/routes/mail-addresses';
 
@@ -35,7 +44,9 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'E-mail címek', href: mailAddressRoutes.index().url }],
+        breadcrumbs: [
+            { title: 'E-mail címek', href: mailAddressRoutes.index().url },
+        ],
     },
 });
 
@@ -102,132 +113,125 @@ function formatDate(value: string | null): string {
             class="max-w-md"
         />
 
-        <div class="overflow-x-auto rounded-md border">
-            <table class="w-full text-sm">
-                <thead class="border-b bg-muted/50 text-left">
-                    <tr>
-                        <th
-                            v-for="column in columns"
-                            :key="column.key"
-                            class="px-3 py-2 font-medium"
+        <Table>
+            <TableHeader>
+                <TableRow class="hover:bg-transparent">
+                    <TableHead v-for="column in columns" :key="column.key">
+                        <button
+                            type="button"
+                            class="flex items-center gap-1 hover:text-foreground focus-visible:outline-none"
+                            :class="
+                                filters.sort === column.key
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            @click="toggleSort(column.key)"
                         >
-                            <button
-                                type="button"
-                                class="flex items-center gap-1 hover:text-foreground focus-visible:outline-none"
-                                :class="
-                                    filters.sort === column.key
-                                        ? 'text-foreground'
-                                        : 'text-muted-foreground'
+                            {{ column.label }}
+                            <ArrowUp
+                                v-if="
+                                    filters.sort === column.key &&
+                                    filters.direction === 'asc'
                                 "
-                                @click="toggleSort(column.key)"
-                            >
-                                {{ column.label }}
-                                <ArrowUp
-                                    v-if="
-                                        filters.sort === column.key &&
-                                        filters.direction === 'asc'
-                                    "
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                <ArrowDown
-                                    v-else-if="filters.sort === column.key"
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                <ArrowUpDown
-                                    v-else
-                                    class="size-3.5 opacity-50"
-                                    aria-hidden="true"
-                                />
-                            </button>
-                        </th>
-                        <th class="px-3 py-2 text-right font-medium">
-                            <span class="sr-only">Műveletek</span>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y">
-                    <tr
-                        v-if="mailAddresses.data.length === 0"
-                    >
-                        <td
-                            colspan="5"
-                            class="px-3 py-8 text-center text-muted-foreground"
+                                class="size-3.5"
+                                aria-hidden="true"
+                            />
+                            <ArrowDown
+                                v-else-if="filters.sort === column.key"
+                                class="size-3.5"
+                                aria-hidden="true"
+                            />
+                            <ArrowUpDown
+                                v-else
+                                class="size-3.5 opacity-50"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </TableHead>
+                    <TableHead class="text-right">
+                        <span class="sr-only">Műveletek</span>
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                <TableEmpty
+                    v-if="mailAddresses.data.length === 0"
+                    :colspan="columns.length + 1"
+                >
+                    Nincs a szűrésnek megfelelő cím.
+                </TableEmpty>
+                <TableRow
+                    v-for="address in mailAddresses.data"
+                    :key="address.id"
+                >
+                    <TableCell>
+                        <Link
+                            :href="mailAddressRoutes.show(address.id).url"
+                            class="font-medium break-all underline-offset-4 hover:underline"
+                            >{{ address.mail }}</Link
                         >
-                            Nincs a szűrésnek megfelelő cím.
-                        </td>
-                    </tr>
-                    <tr
-                        v-for="address in mailAddresses.data"
-                        :key="address.id"
-                        class="hover:bg-muted/40"
-                    >
-                        <td class="px-3 py-2">
-                            <Link
-                                :href="mailAddressRoutes.show(address.id).url"
-                                class="font-medium break-all underline-offset-4 hover:underline"
-                                >{{ address.mail }}</Link
+                    </TableCell>
+                    <TableCell>
+                        {{ address.name || '—' }}
+                    </TableCell>
+                    <TableCell>
+                        <Badge v-if="address.is_spam" variant="destructive"
+                            >Spam</Badge
+                        >
+                        <span v-else class="text-muted-foreground">—</span>
+                    </TableCell>
+                    <TableCell class="whitespace-nowrap text-muted-foreground">
+                        {{ formatDate(address.created_at) }}
+                    </TableCell>
+                    <TableCell>
+                        <div class="flex items-center justify-end gap-1">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                class="size-8"
+                                as-child
                             >
-                        </td>
-                        <td class="px-3 py-2">
-                            {{ address.name || '—' }}
-                        </td>
-                        <td class="px-3 py-2">
-                            <Badge v-if="address.is_spam" variant="destructive"
-                                >Spam</Badge
+                                <Link
+                                    :href="
+                                        mailAddressRoutes.show(address.id).url
+                                    "
+                                    :aria-label="`${address.mail} beszélgetése`"
+                                    title="Üzenetváltás"
+                                >
+                                    <MessageSquare class="size-4" />
+                                </Link>
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                class="size-8"
+                                as-child
                             >
-                            <span v-else class="text-muted-foreground">—</span>
-                        </td>
-                        <td class="px-3 py-2 whitespace-nowrap text-muted-foreground">
-                            {{ formatDate(address.created_at) }}
-                        </td>
-                        <td class="px-3 py-2">
-                            <div class="flex items-center justify-end gap-1">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8"
-                                    as-child
+                                <Link
+                                    :href="
+                                        mailAddressRoutes.edit(address.id).url
+                                    "
+                                    :aria-label="`${address.mail} szerkesztése`"
+                                    title="Szerkesztés"
                                 >
-                                    <Link
-                                        :href="mailAddressRoutes.show(address.id).url"
-                                        :aria-label="`${address.mail} beszélgetése`"
-                                        title="Üzenetváltás"
-                                    >
-                                        <MessageSquare class="size-4" />
-                                    </Link>
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8"
-                                    as-child
-                                >
-                                    <Link
-                                        :href="mailAddressRoutes.edit(address.id).url"
-                                        :aria-label="`${address.mail} szerkesztése`"
-                                        title="Szerkesztés"
-                                    >
-                                        <Pencil class="size-4" />
-                                    </Link>
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8 text-muted-foreground hover:text-destructive"
-                                    :aria-label="`${address.mail} törlése`"
-                                    title="Törlés"
-                                    @click="destroy(address)"
-                                >
-                                    <Trash2 class="size-4" />
-                                </Button>
-                            </div>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                                    <Pencil class="size-4" />
+                                </Link>
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                class="size-8 text-muted-foreground hover:text-destructive"
+                                :aria-label="`${address.mail} törlése`"
+                                title="Törlés"
+                                @click="destroy(address)"
+                            >
+                                <Trash2 class="size-4" />
+                            </Button>
+                        </div>
+                    </TableCell>
+                </TableRow>
+            </TableBody>
+        </Table>
 
         <PaginationBar :paginator="mailAddresses" noun="cím" />
     </div>

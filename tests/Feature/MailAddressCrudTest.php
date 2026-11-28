@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\OutgoingEmailStatus;
+use App\Models\Attachment;
 use App\Models\IncomingEmail;
 use App\Models\MailAddress;
 use App\Models\Mailbox;
@@ -132,6 +134,46 @@ test('the show page gathers the conversation from and to the address', function 
             ->component('MailAddresses/Show')
             ->where('mailAddress.mail', 'client@example.test')
             ->has('conversation', 2)
+        );
+});
+
+test('the conversation carries what a mail row used to expand', function () {
+    $address = MailAddress::factory()->create(['mail' => 'client@example.test']);
+    $mailbox = Mailbox::factory()->create();
+
+    $incoming = IncomingEmail::factory()->for($mailbox)->create([
+        'from_address' => 'client@example.test',
+        'to' => ['support@example.test'],
+        'cc' => null,
+        'subject' => 'Kérdés',
+        'body_text' => 'Nem megy a belépés.',
+        'read_at' => now(),
+    ]);
+    $incoming->attachments()->attach(
+        Attachment::factory()->create(['filename' => 'kepernyokep.png'])->id,
+    );
+
+    $outgoing = OutgoingEmail::factory()->create([
+        'mailbox_id' => $mailbox->id,
+        'to' => ['client@example.test'],
+        'subject' => 'Válasz',
+        'status' => OutgoingEmailStatus::Failed,
+        'error' => 'A küldés elutasítva.',
+    ]);
+
+    $this->actingAs($this->user)
+        ->get(route('mail-addresses.show', $address))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('MailAddresses/Show')
+            // The ids are the anchors a mail row links to.
+            ->where('conversation.0.id', "in-{$incoming->id}")
+            ->where('conversation.0.email_id', $incoming->id)
+            ->where('conversation.0.attachments.0.filename', 'kepernyokep.png')
+            ->where('conversation.0.read_at', fn ($value): bool => $value !== null)
+            ->where('conversation.1.id', "out-{$outgoing->id}")
+            ->where('conversation.1.email_id', $outgoing->id)
+            ->where('conversation.1.error', 'A küldés elutasítva.')
         );
 });
 

@@ -202,7 +202,7 @@ function iconFor(attachment: Attachment) {
         >
             <li v-for="attachment in attachments" :key="attachment.id">
                 <div
-                    class="group relative flex h-full flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors hover:border-primary/50"
+                    class="group relative flex h-full flex-col items-center gap-2 rounded-xl border bg-card p-3 text-center transition-colors hover:border-primary/50"
                 >
                     <Button
                         variant="ghost"

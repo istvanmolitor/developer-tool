@@ -19,6 +19,15 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableEmpty,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
 import { clear, index, pause } from "@/routes/prompt-runs";
 
 type PromptRun = {
@@ -78,7 +87,7 @@ function preview(prompt: string): string {
         />
 
         <div
-            class="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+            class="mb-6 flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
         >
             <div class="flex items-start gap-2">
                 <Checkbox
@@ -137,61 +146,48 @@ function preview(prompt: string): string {
             A futtatás szüneteltetve
         </Badge>
 
-        <div class="overflow-hidden rounded-lg border">
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left text-muted-foreground">
-                    <tr>
-                        <th class="px-3 py-2 font-medium">#</th>
-                        <th class="px-3 py-2 font-medium">Agent</th>
-                        <th class="px-3 py-2 font-medium">Projekt</th>
-                        <th class="px-3 py-2 font-medium">Prompt</th>
-                        <th class="px-3 py-2 font-medium">Létrehozva</th>
-                        <th class="px-3 py-2"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="run in props.runs.data"
-                        :key="run.id"
-                        class="border-t"
-                    >
-                        <td class="px-3 py-2 text-muted-foreground">
-                            {{ run.id }}
-                        </td>
-                        <td class="px-3 py-2">{{ run.agent?.name ?? "—" }}</td>
-                        <td class="px-3 py-2">
-                            {{ run.project?.name ?? "—" }}
-                        </td>
-                        <td class="max-w-md truncate px-3 py-2">
-                            {{ preview(run.prompt) }}
-                        </td>
-                        <td
-                            class="px-3 py-2 whitespace-nowrap text-muted-foreground"
+        <Table>
+            <TableHeader>
+                <TableRow class="hover:bg-transparent">
+                    <TableHead>#</TableHead>
+                    <TableHead>Agent</TableHead>
+                    <TableHead>Projekt</TableHead>
+                    <TableHead>Prompt</TableHead>
+                    <TableHead>Létrehozva</TableHead>
+                    <TableHead><span class="sr-only">Műveletek</span></TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                <TableRow v-for="run in props.runs.data" :key="run.id">
+                    <TableCell class="text-muted-foreground">
+                        {{ run.id }}
+                    </TableCell>
+                    <TableCell>{{ run.agent?.name ?? "—" }}</TableCell>
+                    <TableCell>
+                        {{ run.project?.name ?? "—" }}
+                    </TableCell>
+                    <TableCell class="max-w-md truncate">
+                        {{ preview(run.prompt) }}
+                    </TableCell>
+                    <TableCell class="whitespace-nowrap text-muted-foreground">
+                        {{ formatDate(run.created_at) }}
+                    </TableCell>
+                    <TableCell class="text-right">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Részletek"
+                            @click="selected = run"
                         >
-                            {{ formatDate(run.created_at) }}
-                        </td>
-                        <td class="px-3 py-2 text-right">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                title="Részletek"
-                                @click="selected = run"
-                            >
-                                <Info class="size-4" />
-                            </Button>
-                        </td>
-                    </tr>
-                    <tr v-if="props.runs.data.length === 0">
-                        <td
-                            colspan="6"
-                            class="px-3 py-8 text-center text-muted-foreground"
-                        >
-                            Nincs sorban álló prompt.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                            <Info class="size-4" />
+                        </Button>
+                    </TableCell>
+                </TableRow>
+                <TableEmpty v-if="props.runs.data.length === 0" :colspan="6">
+                    Nincs sorban álló prompt.
+                </TableEmpty>
+            </TableBody>
+        </Table>
 
         <div class="mt-4">
             <PaginationBar :paginator="props.runs" noun="prompt" />

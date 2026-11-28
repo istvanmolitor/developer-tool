@@ -45,6 +45,7 @@
 
     --color-border: var(--border);
     --color-input: var(--input);
+    --color-input-background: var(--input-background);
     --color-ring: var(--ring);
 
     --color-chart-1: var(--chart-1);
@@ -95,8 +96,13 @@
     --accent-foreground: #1550c4;
     --destructive: #c9372c;
     --destructive-foreground: #ffffff;
-    --border: #d5deec;
-    --input: #d5deec;
+    /* A keret sötétebb a #f5f8fd háttérnél, hogy a kártyák és az
+       elválasztóvonalak elváljanak tőle; az űrlapelemek kerete még egy
+       árnyalattal erősebb, hogy a kártya fehérjén is látszódjon. */
+    --border: #c7d4e6;
+    --input: #b9c8de;
+    /* Az űrlapelemek (input, select, checkbox) felülete. */
+    --input-background: #ffffff;
     --ring: #1f63e6;
     --chart-1: #1f63e6;
     --chart-2: #0b6e93;
@@ -151,8 +157,9 @@
     --accent-foreground: #cfe0ff;
     --destructive: #c9372c;
     --destructive-foreground: #ffffff;
-    --border: #29406e;
-    --input: #29406e;
+    --border: #33507f;
+    --input: #3d5e95;
+    --input-background: #1a2d52;
     --ring: #4c86f5;
     --chart-1: #4c86f5;
     --chart-2: #22a6d1;

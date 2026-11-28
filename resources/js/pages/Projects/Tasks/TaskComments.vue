@@ -50,7 +50,7 @@ function authorName(author: TaskComment['author']): string {
     <div class="flex flex-col gap-4">
         <ul
             v-if="comments.length > 0"
-            class="flex flex-col divide-y rounded-xl border"
+            class="flex flex-col divide-y rounded-xl border bg-card"
         >
             <li
                 v-for="comment in comments"

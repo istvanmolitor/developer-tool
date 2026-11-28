@@ -60,7 +60,7 @@ function toggleGroup(group: AgentToolGroup): void {
         <div
             v-for="group in groups"
             :key="group.key"
-            class="mb-4 break-inside-avoid rounded-md border"
+            class="mb-4 break-inside-avoid rounded-xl border bg-card"
         >
             <div
                 class="flex items-start justify-between gap-2 border-b px-3 py-2"

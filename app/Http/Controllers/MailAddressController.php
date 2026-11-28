@@ -77,6 +77,10 @@ class MailAddressController extends Controller
     /**
      * The address with its conversation: the messages received from it and the
      * messages sent to it, across every mailbox, oldest first like a chat.
+     *
+     * Each message carries what the mailbox lists used to show inline — its
+     * attachments, send error and agent-read state — so the conversation can
+     * serve as the detail view a mail row opens.
      */
     public function show(MailAddress $mailAddress): Response
     {
@@ -84,28 +88,49 @@ class MailAddressController extends Controller
 
         $incoming = IncomingEmail::query()
             ->whereRaw('lower(from_address) = ?', [$mail])
-            ->with('mailbox:id,name,email')
-            ->get(['id', 'mailbox_id', 'from_address', 'from_name', 'subject', 'body_text', 'received_at', 'created_at'])
+            ->with([
+                'mailbox:id,name,email',
+                'attachments:id,filename,mime_type,size',
+                'promptRun:id,status',
+            ])
+            ->get(['id', 'mailbox_id', 'from_address', 'from_name', 'subject', 'body_text', 'received_at', 'read_at', 'prompt_run_id', 'created_at'])
             ->map(fn (IncomingEmail $email): array => [
                 'id' => "in-{$email->id}",
+                'email_id' => $email->id,
                 'direction' => 'incoming',
                 'subject' => $email->subject,
                 'body' => $email->body_text,
                 'status' => null,
+                'error' => null,
+                'read_at' => $email->read_at?->toIso8601String(),
+                'prompt_run' => $email->promptRun?->only(['id', 'status']),
+                'attachments' => $email->attachments
+                    ->map(fn ($attachment): array => $attachment->only(['id', 'filename', 'mime_type', 'size']))
+                    ->all(),
                 'mailbox' => $email->mailbox?->only(['id', 'name', 'email']),
                 'date' => ($email->received_at ?? $email->created_at)?->toIso8601String(),
             ]);
 
         $outgoing = OutgoingEmail::query()
             ->whereJsonContains('to', $mail)
-            ->with('mailbox:id,name,email')
-            ->get(['id', 'mailbox_id', 'to', 'subject', 'body_text', 'status', 'sent_at', 'created_at'])
+            ->with([
+                'mailbox:id,name,email',
+                'attachments:id,filename,mime_type,size',
+            ])
+            ->get(['id', 'mailbox_id', 'to', 'subject', 'body_text', 'status', 'error', 'sent_at', 'created_at'])
             ->map(fn (OutgoingEmail $email): array => [
                 'id' => "out-{$email->id}",
+                'email_id' => $email->id,
                 'direction' => 'outgoing',
                 'subject' => $email->subject,
                 'body' => $email->body_text,
                 'status' => $email->status->value,
+                'error' => $email->error,
+                'read_at' => null,
+                'prompt_run' => null,
+                'attachments' => $email->attachments
+                    ->map(fn ($attachment): array => $attachment->only(['id', 'filename', 'mime_type', 'size']))
+                    ->all(),
                 'mailbox' => $email->mailbox?->only(['id', 'name', 'email']),
                 'date' => ($email->sent_at ?? $email->created_at)?->toIso8601String(),
             ]);

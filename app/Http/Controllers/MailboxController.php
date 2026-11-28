@@ -92,11 +92,12 @@ class MailboxController extends Controller
 
         $incomingEmails = $results->paginate(
             IncomingEmail::query()
-                ->select(['id', 'mailbox_id', 'from_address', 'from_name', 'subject', 'body_text', 'received_at', 'read_at', 'prompt_run_id'])
+                // The list is a table: the body and the replies' contents live in
+                // the conversation a row opens, so they stay out of the payload.
+                ->select(['id', 'mailbox_id', 'from_address', 'from_name', 'subject', 'received_at', 'read_at'])
                 ->with([
-                    'attachments:id,filename,mime_type,size',
-                    'promptRun:id,status',
-                    'replies:id,incoming_email_id,to,subject,body_text,status,error,sent_at,created_at',
+                    'attachments:id,filename',
+                    'replies:id,incoming_email_id,status',
                 ]),
             $request,
         );
@@ -132,8 +133,8 @@ class MailboxController extends Controller
 
         $outgoingEmails = $results->paginate(
             OutgoingEmail::query()
-                ->select(['id', 'mailbox_id', 'incoming_email_id', 'to', 'subject', 'body_text', 'status', 'error', 'sent_at', 'created_at'])
-                ->with(['attachments:id,filename,mime_type,size']),
+                ->select(['id', 'mailbox_id', 'incoming_email_id', 'to', 'subject', 'status', 'sent_at', 'created_at'])
+                ->with(['attachments:id,filename']),
             $request,
         );
 

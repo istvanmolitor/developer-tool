@@ -439,7 +439,7 @@ test('the incoming page lists the attachments of each email', function () {
             ->missing('incomingEmails.data.0.attachments.0.path'));
 });
 
-test('the incoming page lists the agent replies of each email', function () {
+test('the incoming page flags the agent replies waiting for approval', function () {
     $email = IncomingEmail::factory()->create();
     OutgoingEmail::factory()->create([
         'mailbox_id' => $email->mailbox_id,
@@ -447,11 +447,14 @@ test('the incoming page lists the agent replies of each email', function () {
         'body_text' => 'Javítottuk.',
     ]);
 
+    // The row only flags that a reply is waiting; its text belongs to the
+    // conversation the row opens, so it stays out of the list payload.
     $this->actingAs(User::factory()->create())
         ->get(route('mailboxes.incoming', $email->mailbox))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('incomingEmails.data.0.replies.0.body_text', 'Javítottuk.')
-            ->where('incomingEmails.data.0.replies.0.status', 'draft'));
+            ->where('incomingEmails.data.0.replies.0.status', 'draft')
+            ->missing('incomingEmails.data.0.replies.0.body_text')
+            ->missing('incomingEmails.data.0.body_text'));
 });
 
 test('the fetch action downloads mail through the service', function () {

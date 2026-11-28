@@ -106,7 +106,7 @@ function formatDateTime(value: string | null): string {
                     :class="
                         isSelected(conversation)
                             ? 'border-primary bg-accent'
-                            : 'hover:border-primary/50'
+                            : 'bg-card hover:border-primary/50'
                     "
                 >
                     <div class="flex items-center justify-between gap-2">
@@ -144,7 +144,7 @@ function formatDateTime(value: string | null): string {
             </nav>
 
             <section
-                class="flex min-w-0 flex-col gap-3 rounded-xl border p-4"
+                class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4"
                 :aria-label="`Beszélgetés: ${partnerName(selectedConversation())}`"
             >
                 <header

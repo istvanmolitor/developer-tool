@@ -99,7 +99,7 @@ const activeHint = computed<string>(
                     :class="
                         form.mode === mode.value
                             ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                            : 'border-input'
+                            : 'border-input bg-card'
                     "
                     @click="selectMode(mode.value)"
                 >

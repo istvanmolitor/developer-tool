@@ -77,7 +77,7 @@ const sourceLabels: Record<string, string> = {
     <div class="flex flex-col gap-4">
         <ul
             v-if="attachments.length > 0"
-            class="flex flex-col divide-y rounded-xl border"
+            class="flex flex-col divide-y rounded-xl border bg-card"
         >
             <li
                 v-for="attachment in attachments"

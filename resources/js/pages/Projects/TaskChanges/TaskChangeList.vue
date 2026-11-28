@@ -36,7 +36,7 @@ function actorName(actor: TaskChangeEntry["actor"]): string {
 </script>
 
 <template>
-    <ul class="flex flex-col divide-y rounded-xl border">
+    <ul class="flex flex-col divide-y rounded-xl border bg-card">
         <li
             v-for="entry in entries"
             :key="entry.id"

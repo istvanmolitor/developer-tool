@@ -241,7 +241,7 @@ watch(
                         rows="2"
                         aria-label="Üzenet"
                         :placeholder="placeholder"
-                        class="min-h-9 w-full resize-y rounded-md border border-input bg-white py-2 pr-9 pl-3 text-sm text-neutral-900 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+                        class="min-h-9 w-full resize-y rounded-md border border-input bg-input-background py-2 pr-9 pl-3 text-sm text-foreground shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                         @input="
                             emit(
                                 'update:modelValue',
@@ -365,7 +365,7 @@ watch(
                     :value="modelValue"
                     aria-label="Üzenet"
                     :placeholder="placeholder"
-                    class="min-h-0 w-full flex-1 resize-none rounded-md border border-input bg-white px-3 py-2 text-sm text-neutral-900 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="min-h-0 w-full flex-1 resize-none rounded-md border border-input bg-input-background px-3 py-2 text-sm text-foreground shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                     @input="
                         emit(
                             'update:modelValue',
