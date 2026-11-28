@@ -170,9 +170,26 @@ test('the agent prompt lists the attachment files and falls back to the html bod
         '„Support” (support@example.test)',
         '„webshop” projekten',
         'Feladó: Kiss Anna <anna@example.test>',
-        '- log.txt (text/plain): '.Storage::disk('local')->path('attachments/x/abc'),
+        "- #{$attachment->id} log.txt (text/plain): ".Storage::disk('local')->path('attachments/x/abc'),
         'Csak HTML törzs',
     );
+});
+
+test('the agent prompt tells the agent to bind the attachments and the sender to the task it creates', function () {
+    Storage::fake('local');
+    $mailbox = Mailbox::factory()->create(['email' => 'support@example.test']);
+    $email = IncomingEmail::factory()->for($mailbox)->create([
+        'from_name' => 'Kiss Anna',
+        'from_address' => 'anna@example.test',
+    ]);
+    $attachment = Attachment::factory()->create(['disk' => 'local', 'path' => 'attachments/x/abc']);
+    $email->attachments()->attach($attachment->id);
+
+    expect(app(MailboxService::class)->agentPrompt($mailbox, $email))
+        ->toContain('`create-task` `attachment_ids` mezőjében')
+        ->toContain("- #{$attachment->id} ")
+        ->toContain('Megrendelő: Kiss Anna <anna@example.test>')
+        ->toContain('`send-email` eszközzel');
 });
 
 test('sending uses a mailer built from the mailbox smtp settings', function () {

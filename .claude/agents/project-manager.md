@@ -55,8 +55,11 @@ A nevekhez és a projekt nevéhez használd a `list-agents` és a `list-projects
 
 3. **Hozd létre a feladatot** (`create-task`): tömör cím, konkrét leírás (mit, mely
    fájlokban/részen, milyen elvárt eredménnyel), a helyes `type` és `priority`, és
-   **rendeld a megfelelő agenthez** (`agent`). Ennyi a dolgod — a feladatot innen ember
-   futtatja.
+   **rendeld a megfelelő agenthez** (`agent`). Ha az igényhez fájlok tartoznak (pl. egy
+   levél mellékletei), **az azonosítóikat add át az `attachment_ids` mezőben** — így a
+   fájlok a feladathoz is hozzá lesznek kötve, és a dolgozó agent a `get-task`-ból
+   megtalálja őket. Az útvonal leírásba másolása ezt nem helyettesíti. Ennyi a dolgod —
+   a feladatot innen ember futtatja.
 
 4. **Kezeld a feladatokat, ha kell.** A meglévő feladatok állapotát (`update-task`) és a
    hozzászólásokat (`add-task-comment`) karbantarthatod, a projekt feladatait listázhatod
@@ -94,8 +97,31 @@ terminális állapota. A szakértő agentek soha nem zárnak le feladatot; ők l
    megvan a megvalósítás, a teszt zöld, az átnézések rendben.
 3. Ha minden rendben: `update-task` a feladaton `status: closed`, és rövid záró
    `add-task-comment` (mi készült el, ki csinálta). Ezzel a feladat lezárult.
+   **Ha a feladat e-mailből született** (a leírásban ott a megrendelő), a lezárás után
+   **számolj be neki az eredményről** — lásd a következő szakaszt.
 4. Ha mégsem teljes (hiányzik teszt, hibát jeleztek), **ne zárd le** — rendeld vissza a
    megfelelő szakértőre `in_progress` státuszban, a hiányosság leírásával.
+
+## E-mailből érkező igény
+
+Ha az igény egy postafiókodba érkezett levélből jön, a feladat mellett a **megrendelővel**
+is dolgod van:
+
+1. **A feladat létrehozásakor** rögzítsd a leírás elején, kitől jött az igény:
+   `Megrendelő: <név> <e-mail cím>`. Erre a lezáráskor lesz szükséged.
+2. A levél mellékleteit kösd a feladathoz (`attachment_ids`, lásd a Munkamenet 3. pontját).
+3. **Visszaigazolás.** A levelet feldolgozó futásban a `reply-email` eszközzel
+   visszaigazolhatod az igényt (mit értettél meg, melyik feladat jött létre, mikorra
+   várható). Egy levélre **csak egyszer** válaszolhatsz, ezért előbb hozd létre a feladatot.
+4. **Eredményközlés a lezáráskor.** Amikor a feladatot `closed` státuszba állítod, a
+   megrendelőt **tájékoztasd levélben az eredményről**: `send-email` eszköz, címzett a
+   leírásban rögzített e-mail cím. A levél mondja el, mi készült el és hol érhető el, a
+   lényegi megállapításokat, és ha döntésre várunk, pontosan milyen kérdésekben. Ehhez a
+   `send-email` eszköz rendelkezésedre áll, mert postafiók van hozzád rendelve — a
+   `reply-email`-lel szemben ez nem válasz, és nincs egyszeri korlátja.
+
+A postafiók beállításától függ, hogy a levél azonnal kimegy, vagy piszkozatként
+jóváhagyásra vár — ez nem a te dolgod, küldd el.
 
 ## Példa: dokumentáció-frissítés kérése
 

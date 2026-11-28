@@ -164,6 +164,17 @@ test('an agent with a mailbox gives the run the mail mcp server and the reply to
     });
 });
 
+test('a run hands the model every tool it is allowed, with no deferred loading', function () {
+    Process::fake();
+    $agent = Agent::factory()->create(['tools' => ['Read', 'mcp__tasks__create-task']]);
+    Mailbox::factory()->create(['agent_id' => $agent->id]);
+    $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id, 'agent_id' => $agent->id])->create();
+
+    app(ClaudePromptRunner::class)->run($run);
+
+    Process::assertRan(fn ($process): bool => ($process->environment['ENABLE_TOOL_SEARCH'] ?? null) === 'false');
+});
+
 test('an agent without a mailbox gets no mail mcp server', function () {
     Process::fake();
     $agent = Agent::factory()->create(['tools' => ['Read', 'mcp__tasks__next-task']]);

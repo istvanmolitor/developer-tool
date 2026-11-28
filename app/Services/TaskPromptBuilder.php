@@ -18,6 +18,11 @@ class TaskPromptBuilder
      * agent is reminded to hand off only with real next work, forward in the chain,
      * and to break out to the project manager instead of bouncing a task back and
      * forth. This reaches every auto-run uniformly without touching agent prompts.
+     *
+     * An agent a mailbox is assigned to also gets the reminder to report back to the
+     * customer when it closes a task that came from an e-mail: the agent's own system
+     * prompt saying so is not enough — what the run is actually told to do is what
+     * gets done (see {@see closingMailLines()}).
      */
     public function build(Project $project, Task $task): string
     {
@@ -39,6 +44,31 @@ class TaskPromptBuilder
                 .'`done` státuszra és add vissza a `project-manager`-nek döntésre, a komment írja le, miért.',
             '- A lánc mindig véget ér: a kész munka `done` státusszal a `project-manager`-hez kerül '
                 .'lezárásra — nem pörög tovább.',
+            ...$this->closingMailLines($task),
         ]);
+    }
+
+    /**
+     * The reminder to report the result back to the customer, for an agent a mailbox
+     * is assigned to. Such an agent closes tasks that were born from an e-mail, and
+     * the sender is waiting for an answer; the `send-email` tool it gets from that
+     * mailbox assignment is the way to send one.
+     *
+     * @return list<string>
+     */
+    private function closingMailLines(Task $task): array
+    {
+        if ($task->agent?->mailboxes()->exists() !== true) {
+            return [];
+        }
+
+        return [
+            '',
+            'Ha ezt a feladatot most lezárod (`closed`) és e-mailből érkezett igényből született — '
+                .'a leírásában ott a megrendelő neve és e-mail címe —, a lezárás után a `send-email` '
+                .'eszközzel számolj be neki az eredményről: mi készült el, hol érhető el, mik a lényegi '
+                .'megállapítások, és miben várunk döntést. Ez az eszköz rendelkezésedre áll, mert '
+                .'postafiók van hozzád rendelve; nem ugyanaz, mint a `reply-email`, és nincs egyszeri korlátja.',
+        ];
     }
 }

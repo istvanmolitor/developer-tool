@@ -135,16 +135,23 @@ class MailboxService
         $lines[] = 'Érkezett: '.($incomingEmail->received_at?->toDateTimeString() ?? '—');
         $lines[] = '';
         $lines[] = "Ha a feladónak válaszolni kell, a `reply-email` eszközzel tedd meg (incoming_email_id: {$incomingEmail->id}). "
-            ."A válasz a(z) {$mailbox->email} címről megy ki. Levelenként csak egyszer válaszolhatsz, ezért előbb végezd el a teendőket.";
+            ."A válasz a(z) {$mailbox->email} címről megy ki. Levelenként csak egyszer válaszolhatsz, ezért előbb végezd el a teendőket. "
+            .'A munka eredményéről később, a feladat lezárásakor a `send-email` eszközzel tudsz új levélben beszámolni a feladónak.';
+
+        $lines[] = '';
+        $lines[] = 'Ha a levélből feladat születik, a leírásában rögzítsd a megrendelőt is '
+            ."(„Megrendelő: {$from}”), hogy a lezárásakor tudd, kinek kell megírni az eredményt.";
 
         $attachments = $incomingEmail->attachments()->orderBy('attachments.id')->get();
 
         if ($attachments->isNotEmpty()) {
             $lines[] = '';
-            $lines[] = 'Csatolmányok (a fájlok ezeken az útvonalakon olvashatók):';
+            $lines[] = 'Csatolmányok (a fájlok ezeken az útvonalakon olvashatók). Ha a levélből feladat '
+                .'születik, a `#` utáni azonosítókat add át a `create-task` `attachment_ids` mezőjében, '
+                .'hogy a fájlok a feladathoz is hozzá legyenek kötve:';
 
             foreach ($attachments as $attachment) {
-                $lines[] = "- {$attachment->filename} ({$attachment->mime_type}): ".$attachment->absolutePath();
+                $lines[] = "- #{$attachment->id} {$attachment->filename} ({$attachment->mime_type}): ".$attachment->absolutePath();
             }
         }
 

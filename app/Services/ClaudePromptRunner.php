@@ -256,7 +256,16 @@ class ClaudePromptRunner
     {
         $home = config('developer-tool.claude.home');
 
-        return $home ? ['HOME' => $home] : [];
+        return array_filter([
+            'HOME' => $home ?: null,
+            // Claude Code otherwise defers part of the tool list and hands the model
+            // only the tools it guesses the run will need, loadable on demand through
+            // its own search tool. An agent here has no such tool, and its tools list
+            // is already short and deliberately picked (see AgentMcpConfig), so a
+            // deferred tool is simply a tool the agent never learns it has — this is
+            // what kept `send-email` from the project manager. Hand over all of them.
+            'ENABLE_TOOL_SEARCH' => 'false',
+        ]);
     }
 
     private function timeout(): int
