@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Pencil, Trash2 } from '@lucide/vue';
+import AgentAvatar from '@/components/AgentAvatar.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ type Agent = {
     id: number;
     name: string;
     slug: string;
+    avatar_url: string | null;
     description: string | null;
     model: string | null;
     tools: string[] | null;
@@ -89,6 +91,12 @@ function destroy(): void {
                     <CardTitle class="text-base">Adatok</CardTitle>
                 </CardHeader>
                 <CardContent class="flex flex-col gap-5 text-sm">
+                    <AgentAvatar
+                        :name="agent.name"
+                        :src="agent.avatar_url"
+                        class="size-20 self-center"
+                    />
+
                     <div>
                         <p class="text-xs font-medium text-muted-foreground">
                             Leírás
@@ -158,9 +166,12 @@ function destroy(): void {
                 <CardHeader>
                     <CardTitle class="text-base">System prompt</CardTitle>
                 </CardHeader>
-                <CardContent class="min-h-0 flex-1">
+                <!-- The card is sized by the data card beside it; the prompt box
+                     fills whatever height that leaves and scrolls inside, instead
+                     of stretching the card to fit the prompt. -->
+                <CardContent class="flex min-h-80 flex-1 flex-col">
                     <pre
-                        class="h-full max-h-[40rem] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap"
+                        class="min-h-0 flex-1 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap"
                         >{{ agent.system_prompt }}</pre>
                 </CardContent>
             </Card>

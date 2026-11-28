@@ -79,6 +79,8 @@ test('the agent profile shows its settings', function () {
             ->component('Agents/Profile')
             ->where('agent.name', 'documentarian')
             ->where('agent.system_prompt', 'Write docs.')
+            // The data card shows the agent's picture, so the page needs its URL.
+            ->has('agent.avatar_url')
         );
 });
 
