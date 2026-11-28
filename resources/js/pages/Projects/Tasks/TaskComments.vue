@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import { Bot, MessageSquare, User } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import projects from '@/routes/projects';
 
 export type TaskComment = {
@@ -84,12 +85,11 @@ function authorName(author: TaskComment['author']): string {
 
         <form class="flex flex-col gap-2" @submit.prevent="submit">
             <label for="comment-body" class="sr-only">Új hozzászólás</label>
-            <textarea
+            <Textarea
                 id="comment-body"
                 v-model="form.body"
                 rows="3"
                 placeholder="Írj hozzászólást…"
-                class="w-full rounded-md border border-input bg-white text-neutral-900 px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
             <InputError :message="form.errors.body" />
             <div>

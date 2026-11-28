@@ -144,21 +144,21 @@ onBeforeUnmount(releasePreview);
                 <p class="text-xs text-muted-foreground">
                     JPG, PNG vagy WebP, legfeljebb 2 MB.
                 </p>
-                <InputError class="mt-2" :message="errors.avatar" />
+                <InputError :message="errors.avatar" />
             </div>
 
             <div class="grid gap-2">
                 <Label for="name">Név</Label>
                 <Input
                     id="name"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     name="name"
                     :default-value="user.name"
                     required
                     autocomplete="name"
                     placeholder="Teljes név"
                 />
-                <InputError class="mt-2" :message="errors.name" />
+                <InputError :message="errors.name" />
             </div>
 
             <div class="grid gap-2">
@@ -166,14 +166,14 @@ onBeforeUnmount(releasePreview);
                 <Input
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     name="email"
                     :default-value="user.email"
                     required
                     autocomplete="username"
                     placeholder="E-mail cím"
                 />
-                <InputError class="mt-2" :message="errors.email" />
+                <InputError :message="errors.email" />
             </div>
 
             <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">

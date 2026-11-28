@@ -4,6 +4,7 @@ import InputError from "@/components/InputError.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type DocumentForm = {
     path: string;
@@ -63,12 +64,12 @@ const emit = defineEmits<{ submit: [] }>();
 
         <div class="flex flex-col gap-2">
             <Label for="content">Tartalom (Markdown)</Label>
-            <textarea
+            <Textarea
                 id="content"
                 v-model="form.content"
                 rows="20"
                 placeholder="# Cím&#10;&#10;A dokumentum Markdown tartalma…"
-                class="w-full rounded-md border border-input bg-white text-neutral-900 px-3 py-2 font-mono text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                class="font-mono"
             />
             <InputError :message="form.errors.content" />
         </div>

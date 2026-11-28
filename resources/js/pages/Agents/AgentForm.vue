@@ -8,6 +8,7 @@ import InputError from "@/components/InputError.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import AgentToolPicker from "./AgentToolPicker.vue";
 
 type AgentForm = {
@@ -311,12 +312,11 @@ function isSelected(name: string): boolean {
                             >(opcionális)</span
                         ></Label
                     >
-                    <textarea
+                    <Textarea
                         id="description"
                         v-model="form.description"
                         rows="3"
                         placeholder="Mire való, mikor hívd ezt az agentet?"
-                        class="w-full rounded-md border border-input bg-white text-neutral-900 px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     />
                     <InputError :message="form.errors.description" />
                 </div>
@@ -324,12 +324,12 @@ function isSelected(name: string): boolean {
 
             <div class="flex flex-col gap-2">
                 <Label for="system_prompt">System prompt</Label>
-                <textarea
+                <Textarea
                     id="system_prompt"
                     v-model="form.system_prompt"
                     rows="24"
                     placeholder="Az agent instrukciói — ez a lelke."
-                    class="w-full flex-1 resize-none rounded-md border border-input bg-white text-neutral-900 px-3 py-2 font-mono text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-[32rem]"
+                    class="flex-1 resize-none font-mono lg:min-h-[32rem]"
                 />
                 <InputError :message="form.errors.system_prompt" />
             </div>

@@ -4,6 +4,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 type ProjectForm = {
     name: string;
@@ -83,12 +84,11 @@ const emit = defineEmits<{ submit: [] }>();
                 >Leírás
                 <span class="text-muted-foreground">(opcionális)</span></Label
             >
-            <textarea
+            <Textarea
                 id="description"
                 v-model="form.description"
                 rows="3"
                 placeholder="Miről szól ez a projekt?"
-                class="w-full rounded-md border border-input bg-white text-neutral-900 px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
             <InputError :message="form.errors.description" />
         </div>

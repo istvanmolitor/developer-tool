@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
     Select,
     SelectContent,
@@ -183,12 +184,11 @@ function labelFor(options: Option[], value: string): string | undefined {
                 >Leírás
                 <span class="text-muted-foreground">(opcionális)</span>
             </Label>
-            <textarea
+            <Textarea
                 id="description"
                 v-model="form.description"
                 rows="6"
                 placeholder="Részletek, elfogadási feltételek…"
-                class="w-full rounded-md border border-input bg-white text-neutral-900 px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
             <InputError :message="form.errors.description" />
         </div>

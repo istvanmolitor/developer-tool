@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import mailboxes from '@/routes/mailboxes';
 
 type Mailbox = {
@@ -120,12 +121,7 @@ function submit(): void {
 
                     <div class="flex flex-col gap-2">
                         <Label for="body">Szöveg</Label>
-                        <textarea
-                            id="body"
-                            v-model="form.body"
-                            rows="12"
-                            class="w-full rounded-md border border-input bg-white px-3 py-2 text-sm text-neutral-900 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-neutral-500 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        />
+                        <Textarea id="body" v-model="form.body" rows="12" />
                         <InputError :message="form.errors.body" />
                     </div>
 

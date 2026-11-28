@@ -67,7 +67,7 @@ defineOptions({
                 <PasswordInput
                     id="current_password"
                     name="current_password"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     autocomplete="current-password"
                     placeholder="Jelenlegi jelszó"
                 />
@@ -79,7 +79,7 @@ defineOptions({
                 <PasswordInput
                     id="password"
                     name="password"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     autocomplete="new-password"
                     placeholder="Új jelszó"
                     :passwordrules="props.passwordRules"
@@ -92,7 +92,7 @@ defineOptions({
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     autocomplete="new-password"
                     placeholder="Jelszó megerősítése"
                     :passwordrules="props.passwordRules"
