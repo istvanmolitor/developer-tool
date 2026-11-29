@@ -9,11 +9,13 @@ use App\Models\Attachment;
 use App\Models\IncomingEmail;
 use App\Models\Mailbox;
 use App\Models\OutgoingEmail;
+use App\Models\Prompt;
 use App\Models\PromptRun;
 use App\Models\User;
 use App\Repositories\Contracts\IncomingEmailRepository;
 use App\Repositories\Contracts\MailboxRepository;
 use App\Repositories\Contracts\OutgoingEmailRepository;
+use App\Repositories\Contracts\PromptRepository;
 use App\Services\Mail\FetchedAttachment;
 use App\Services\Mail\FetchedEmail;
 use App\Services\Mail\ImapMailFetcher;
@@ -36,6 +38,16 @@ class MailboxService
      */
     private const PROMPT_BODY_LIMIT = 50_000;
 
+    /**
+     * Slug of the prompt that hands an incoming message to the mailbox's agent.
+     */
+    private const PROMPT_SLUG = 'incoming-email';
+
+    /**
+     * Slug of its attachment block, used when the message has files.
+     */
+    private const ATTACHMENTS_PROMPT_SLUG = 'incoming-email-attachments';
+
     public function __construct(
         private ImapMailFetcher $fetcher,
         private ClaudePromptRunner $runner,
@@ -43,6 +55,7 @@ class MailboxService
         private MailboxRepository $mailboxes,
         private IncomingEmailRepository $incomingEmails,
         private OutgoingEmailRepository $outgoingEmails,
+        private PromptRepository $prompts,
     ) {}
 
     /**
@@ -130,6 +143,11 @@ class MailboxService
 
     /**
      * The prompt that hands a message to the agent: its headers, attachment files and text.
+     *
+     * The text lives in the prompts table (see the `PromptSeeder`), so it can be
+     * edited without a deploy; this only fills in its placeholders. The `Másolat`
+     * header and the attachment block are dropped from the prompt when they come
+     * out empty (see {@see Prompt::render()}).
      */
     public function agentPrompt(Mailbox $mailbox, IncomingEmail $incomingEmail): string
     {
@@ -137,54 +155,46 @@ class MailboxService
             ? "{$incomingEmail->from_name} <{$incomingEmail->from_address}>"
             : ($incomingEmail->from_address ?? 'ismeretlen');
 
-        $lines = [
-            "Új e-mail érkezett a(z) „{$mailbox->name}” ({$mailbox->email}) postafiókba, amelyet te kezelsz.",
-            "Olvasd el, és a tartalma alapján végezd el a teendőket a(z) „{$mailbox->project?->name}” projekten.",
-            '',
-            "Feladó: {$from}",
-            'Címzettek: '.(implode(', ', $incomingEmail->to ?? []) ?: '—'),
-        ];
-
-        if (! empty($incomingEmail->cc)) {
-            $lines[] = 'Másolat: '.implode(', ', $incomingEmail->cc);
-        }
-
-        $lines[] = 'Tárgy: '.($incomingEmail->subject ?: '(nincs tárgy)');
-        $lines[] = 'Érkezett: '.($incomingEmail->received_at?->toDateTimeString() ?? '—');
-        $lines[] = '';
-        $lines[] = "Ha a feladónak válaszolni kell, a `reply-email` eszközzel tedd meg (incoming_email_id: {$incomingEmail->id}). "
-            ."A válasz a(z) {$mailbox->email} címről megy ki. Levelenként csak egyszer válaszolhatsz, ezért előbb végezd el a teendőket. "
-            .'A munka eredményéről később, a feladat lezárásakor a `send-email` eszközzel tudsz új levélben beszámolni a feladónak.';
-
-        $lines[] = '';
-        $lines[] = 'Ha a levélből feladat születik, a leírásában rögzítsd a megrendelőt is '
-            ."(„Megrendelő: {$from}”), hogy a lezárásakor tudd, kinek kell megírni az eredményt.";
-
-        $attachments = $incomingEmail->attachments()->orderBy('attachments.id')->get();
-
-        if ($attachments->isNotEmpty()) {
-            $lines[] = '';
-            $lines[] = 'Csatolmányok (a fájlok ezeken az útvonalakon olvashatók). Ha a levélből feladat '
-                .'születik, a `#` utáni azonosítókat add át a `create-task` `attachment_ids` mezőjében, '
-                .'hogy a fájlok a feladathoz is hozzá legyenek kötve:';
-
-            foreach ($attachments as $attachment) {
-                $lines[] = "- #{$attachment->id} {$attachment->filename} ({$attachment->mime_type}): ".$attachment->absolutePath();
-            }
-        }
-
         $body = trim((string) ($incomingEmail->body_text ?: strip_tags((string) $incomingEmail->body_html)));
 
         if (mb_strlen($body) > self::PROMPT_BODY_LIMIT) {
             $body = mb_substr($body, 0, self::PROMPT_BODY_LIMIT)."\n\n[… a levél további része levágva]";
         }
 
-        $lines[] = '';
-        $lines[] = '--- A levél szövege ---';
-        $lines[] = $body !== '' ? $body : '(nincs szöveges tartalom)';
-        $lines[] = '--- A levél vége ---';
+        return $this->prompts->bySlugOrFail(self::PROMPT_SLUG)->render([
+            'mailbox_name' => $mailbox->name,
+            'mailbox_email' => $mailbox->email,
+            'project_name' => $mailbox->project?->name,
+            'from' => $from,
+            'to' => implode(', ', $incomingEmail->to ?? []) ?: '—',
+            'cc' => implode(', ', $incomingEmail->cc ?? []),
+            'subject' => $incomingEmail->subject ?: '(nincs tárgy)',
+            'received_at' => $incomingEmail->received_at?->toDateTimeString() ?? '—',
+            'incoming_email_id' => $incomingEmail->id,
+            'attachments' => $this->attachmentsBlock($incomingEmail),
+            'body' => $body !== '' ? $body : '(nincs szöveges tartalom)',
+        ]);
+    }
 
-        return implode("\n", $lines);
+    /**
+     * The attachment block of the agent prompt: one line per stored file, with the
+     * attachment id the agent passes on to `create-task` and the absolute path it
+     * can read the file from. Empty when the message has no attachments, which
+     * drops the block from the prompt.
+     */
+    private function attachmentsBlock(IncomingEmail $incomingEmail): string
+    {
+        $attachments = $incomingEmail->attachments()->orderBy('attachments.id')->get();
+
+        if ($attachments->isEmpty()) {
+            return '';
+        }
+
+        $list = $attachments
+            ->map(fn (Attachment $attachment): string => "- #{$attachment->id} {$attachment->filename} ({$attachment->mime_type}): ".$attachment->absolutePath())
+            ->implode("\n");
+
+        return $this->prompts->bySlugOrFail(self::ATTACHMENTS_PROMPT_SLUG)->render(['attachment_list' => $list]);
     }
 
     /**

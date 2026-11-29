@@ -6,6 +6,7 @@ import {
     FolderKanban,
     LayoutGrid,
     ListTodo,
+    ScrollText,
     Settings,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -25,6 +26,7 @@ import agents from '@/routes/agents';
 import { edit as appSettings } from '@/routes/app-settings';
 import { dashboard } from '@/routes';
 import projects from '@/routes/projects';
+import promptRoutes from '@/routes/prompts';
 import tasks from '@/routes/tasks';
 import documents from '@/routes/projects/documents';
 import type { NavItem } from '@/types';
@@ -53,6 +55,11 @@ const mainNavItems: NavItem[] = [
 ];
 
 const footerNavItems: NavItem[] = [
+    {
+        title: 'Promptok',
+        href: promptRoutes.index(),
+        icon: ScrollText,
+    },
     {
         title: 'Beállítások',
         href: appSettings(),

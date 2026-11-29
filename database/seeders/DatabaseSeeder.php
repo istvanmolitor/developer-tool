@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             UserSeeder::class,
+            PromptSeeder::class,
             ProjectSeeder::class,
             AgentSeeder::class,
             AgentAvatarSeeder::class,

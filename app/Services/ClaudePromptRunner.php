@@ -10,15 +10,22 @@ use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\User;
 use App\Repositories\Contracts\AgentContextRepository;
+use App\Repositories\Contracts\PromptRepository;
 use App\Repositories\Contracts\PromptRunRepository;
 use Illuminate\Support\Facades\Process;
 use Throwable;
 
 class ClaudePromptRunner
 {
+    /**
+     * Slug of the prompt that starts an agent that was given no task of its own.
+     */
+    private const KICKOFF_PROMPT_SLUG = 'agent-kickoff';
+
     public function __construct(
         private PromptRunRepository $promptRuns,
         private AgentContextRepository $agentContexts,
+        private PromptRepository $prompts,
     ) {}
 
     /**
@@ -187,7 +194,8 @@ class ClaudePromptRunner
 
     /**
      * Resolve the task prompt for an agent run, falling back to the agent's
-     * description, then to a generic kickoff, when none is supplied.
+     * description, then to the generic kickoff prompt of the prompts table
+     * (see the `PromptSeeder`), when none is supplied.
      */
     private function agentPrompt(Agent $agent, ?string $prompt): string
     {
@@ -199,7 +207,9 @@ class ClaudePromptRunner
 
         $description = trim((string) $agent->description);
 
-        return $description !== '' ? $description : 'Kezdd el a feladatodat a projekten.';
+        return $description !== ''
+            ? $description
+            : $this->prompts->bySlugOrFail(self::KICKOFF_PROMPT_SLUG)->render();
     }
 
     /**

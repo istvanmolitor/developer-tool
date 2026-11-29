@@ -11,6 +11,7 @@ use App\Http\Controllers\MailboxController;
 use App\Http\Controllers\OutgoingEmailController;
 use App\Http\Controllers\ProjectAttachmentController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\PromptController;
 use App\Http\Controllers\PromptRunController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
@@ -39,6 +40,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Application-wide settings (key-value store).
     Route::get('app-settings', [SettingController::class, 'edit'])->name('app-settings.edit');
     Route::patch('app-settings', [SettingController::class, 'update'])->name('app-settings.update');
+
+    // The prompts the app sends to its agents: listed and editable. Each one is
+    // looked up by its slug from the code, so they are only edited, never added
+    // or removed here.
+    Route::resource('prompts', PromptController::class)->only(['index', 'edit', 'update']);
 
     // Every prompt run: filterable, sortable, paginated, with the control that
     // clears the ones still waiting. The pause switch lives in the settings.
