@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { FolderGit2, MessageSquare } from '@lucide/vue';
+import { FolderGit2, ListTree, MessageSquare } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AgentSelect, { type AgentOption } from '@/components/AgentSelect.vue';
 import ChatPanel from '@/components/ChatPanel.vue';
@@ -152,6 +152,16 @@ function startNewContext(): void {
         <DashboardCardHeader title="Chat">
             <template #icon>
                 <MessageSquare class="size-4" />
+            </template>
+            <template v-if="chat.context" #action>
+                <Link
+                    :href="agentContexts.show(chat.context.id).url"
+                    class="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    title="Kontextus részletes nézete"
+                    aria-label="Kontextus részletes nézete"
+                >
+                    <ListTree class="size-4" />
+                </Link>
             </template>
         </DashboardCardHeader>
 

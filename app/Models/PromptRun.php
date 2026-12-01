@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Str;
@@ -156,6 +157,16 @@ class PromptRun extends Model implements Searchable
     public function incomingEmail(): HasOne
     {
         return $this->hasOne(IncomingEmail::class);
+    }
+
+    /**
+     * The MCP tool calls made while this run executed, in the order they happened.
+     *
+     * @return HasMany<McpToolCall, $this>
+     */
+    public function mcpToolCalls(): HasMany
+    {
+        return $this->hasMany(McpToolCall::class);
     }
 
     /**

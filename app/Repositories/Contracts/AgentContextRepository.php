@@ -5,8 +5,10 @@ namespace App\Repositories\Contracts;
 use App\Models\Agent;
 use App\Models\AgentContext;
 use App\Models\Project;
+use App\Models\PromptRun;
 use App\Models\User;
 use App\Repositories\Eloquent\EloquentRepository;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -67,4 +69,25 @@ interface AgentContextRepository extends Repository
      * chosen conversation a new prompt is queued into.
      */
     public function findOwnedInProject(User $user, Project $project, int|string $id): AgentContext;
+
+    /**
+     * Every context matching the filters, with its project, agent, user and task
+     * loaded, its run count and last activity computed, and its first prompt as a
+     * title — the contexts list page. The large prompt bodies are left out.
+     *
+     * @param  array{q: string, project: int|null, agent: int|null, type: string|null}  $filters
+     * @param  'asc'|'desc'  $sortDirection
+     * @return LengthAwarePaginator<int, AgentContext>
+     */
+    public function paginateFiltered(array $filters, string $sortColumn, string $sortDirection, int $perPage): LengthAwarePaginator;
+
+    /**
+     * The runs of a single context, oldest first, each with the MCP tool calls it
+     * made eager-loaded (metadata only) — the context's show-page timeline. The
+     * calls' large arguments and results are left out; they are fetched per call
+     * on demand.
+     *
+     * @return Collection<int, PromptRun>
+     */
+    public function runsWithCallsFor(AgentContext $context): Collection;
 }

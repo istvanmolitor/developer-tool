@@ -105,6 +105,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('projects', ProjectController::class);
     Route::get('projects/{project}/prompts', [ProjectController::class, 'prompts'])->name('projects.prompts');
     Route::post('projects/{project}/runs', [PromptRunController::class, 'store'])->name('projects.runs.store');
+    // Every context (claude conversation): filterable, sortable, paginated. The
+    // runs of a single context are fetched per row by the details modal.
+    Route::get('agent-contexts', [AgentContextController::class, 'index'])->name('agent-contexts.index');
+    Route::get('agent-contexts/{agentContext}', [AgentContextController::class, 'show'])->name('agent-contexts.show');
     // Start a new chat context (fresh claude session) from an existing one.
     Route::post('agent-contexts/{agentContext}/new', [AgentContextController::class, 'store'])->name('agent-contexts.store');
 

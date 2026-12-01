@@ -7,6 +7,7 @@ import {
     FolderKanban,
     LayoutGrid,
     ListTodo,
+    MessagesSquare,
     ScrollText,
     Settings,
 } from '@lucide/vue';
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/sidebar';
 import agents from '@/routes/agents';
 import { edit as appSettings } from '@/routes/app-settings';
+import { index as agentContexts } from '@/routes/agent-contexts';
 import { index as mcpToolCalls } from '@/routes/mcp-tool-calls';
 import { dashboard } from '@/routes';
 import projects from '@/routes/projects';
@@ -61,6 +63,11 @@ const footerNavItems: NavItem[] = [
         title: 'Promptok',
         href: promptRoutes.index(),
         icon: ScrollText,
+    },
+    {
+        title: 'Kontextusok',
+        href: agentContexts(),
+        icon: MessagesSquare,
     },
     {
         title: 'MCP hívások',
