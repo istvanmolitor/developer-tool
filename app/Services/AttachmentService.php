@@ -18,39 +18,38 @@ use RuntimeException;
 
 /**
  * Stores attached files for the application. Every file goes through {@see store()}.
- * A file belonging to a project is written into a central attachments folder that
- * sits next to the project directories (`<projects_path>/attachments/<name>`), so
- * the bytes never land inside any project's own source tree or git repository; a
- * project-less file (a mail from a mailbox with no project) falls back to the
- * private `local` disk. Files arrive three ways: uploaded (task/web), synced from
- * the folder, or saved from a downloaded message. The stored file's absolute path
- * is what an agent references.
+ * A file belonging to a project is written into an `attachments` folder inside the
+ * project's own directory (`<project path>/attachments/`), so the bytes become part
+ * of the project tree and are available to an agent as context; a project-less file
+ * (a mail from a mailbox with no project) falls back to the private `local` disk.
+ * Files arrive three ways: uploaded (task/web), synced from the folder, or saved
+ * from a downloaded message. The stored file's absolute path is what an agent
+ * references.
  */
 class AttachmentService
 {
     private const DISK = 'local';
 
     /**
-     * Name of the shared folder, a direct child of the projects directory, that
-     * holds every project's attachments (one subfolder per project). It is NOT a
-     * project itself — {@see ProjectService::scanDirectories()} skips it.
+     * Name of the attachments folder kept inside each project's own directory.
      */
     public const ATTACHMENTS_DIR = 'attachments';
 
     public function __construct(
         private AttachmentRepository $attachments,
-        private ProjectService $projects,
     ) {}
 
     /**
-     * Absolute path to a project's attachments folder. All attachments live in a
-     * single `attachments` directory beside the project directories, each project
-     * keyed by its (filesystem-safe, unique) name, so the files stay out of every
-     * project's own tree — the system project included.
+     * Absolute path to a project's attachments folder, an `attachments` directory
+     * inside the project's own tree so the files travel with the project and are
+     * available to an agent as context. The system project (which is this
+     * application itself) keeps its attachments under the application root.
      */
     public function directoryFor(Project $project): string
     {
-        return $this->projects->projectsPath().'/'.self::ATTACHMENTS_DIR.'/'.$project->name;
+        $base = $project->is_system ? base_path() : $project->path;
+
+        return rtrim($base, '/').'/'.self::ATTACHMENTS_DIR;
     }
 
     /**
@@ -175,10 +174,12 @@ class AttachmentService
     /**
      * Reconcile the attachments table with the project's attachments folder:
      * every file not yet tracked by a row (by its path relative to the folder)
-     * becomes a `source=sync` row; changed sync rows are refreshed; `source=sync`
-     * rows whose file is gone are pruned (file and row). Uploaded and mail rows
-     * are left untouched — they already track their own files — so sync never
-     * duplicates or removes them.
+     * becomes a `source=sync` row; changed sync rows are refreshed. Any tracked
+     * row whose file no longer exists in the folder is pruned (its row, and
+     * through the delete its task/message links), regardless of how it got here
+     * — uploaded, synced or saved from a message — so physically deleting a file
+     * and syncing removes its database row too. Uploaded and mail rows are never
+     * duplicated, because they already track their own path.
      *
      * @return Collection<int, Attachment>
      */
@@ -201,8 +202,12 @@ class AttachmentService
             }
         }
 
+        // Every folder-tracked row (any source) is reconciled against the files
+        // on disk: a row whose file is gone is pruned; a sync row whose file
+        // changed is refreshed. Uploaded and mail rows keep their own metadata,
+        // so they are only ever pruned, never re-hashed.
         $project->attachments()
-            ->where('source', 'sync')
+            ->whereNotNull('relative_path')
             ->get()
             ->each(function (Attachment $attachment) use ($disk, $files): void {
                 if (! $files->contains($attachment->relative_path)) {
@@ -211,7 +216,9 @@ class AttachmentService
                     return;
                 }
 
-                $this->refreshIfChanged($attachment, $disk);
+                if ($attachment->source === 'sync') {
+                    $this->refreshIfChanged($attachment, $disk);
+                }
             });
 
         return $project->attachments()

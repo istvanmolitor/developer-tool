@@ -3,6 +3,7 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\ListMessagesTool;
+use App\Mcp\Tools\SearchMessagesTool;
 use App\Mcp\Tools\SendMessageTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -25,6 +26,8 @@ use Laravel\Mcp\Server\Tool;
     - A `list-messages` eszközzel olvashatod a neked érkezett üzeneteket.
       Alapértelmezetten csak az olvasatlanokat adja vissza, és a visszaadott
       üzeneteket olvasottnak jelöli.
+    - A `search-messages` eszközzel a korábbi — már olvasott — üzenetváltásaidban
+      kereshetsz szabad szöveggel; ez nem jelöli olvasottnak az üzeneteket.
 
     Hogy kinek írhatsz, azt az `agents` szerver `list-agents` eszköze mondja meg.
 
@@ -45,5 +48,6 @@ class MessageServer extends Server
     protected array $tools = [
         SendMessageTool::class,
         ListMessagesTool::class,
+        SearchMessagesTool::class,
     ];
 }

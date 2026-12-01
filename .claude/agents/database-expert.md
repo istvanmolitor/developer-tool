@@ -3,7 +3,7 @@ name: database-expert
 title: Adatbázis-szakértő
 description: 'Adatbázis-szakértő agent. Migrációkat, sémát, indexeket, Eloquent kapcsolatokat és teljesítmény-kritikus lekérdezéseket tervez és ír. Figyel az N+1 problémára, a helyes típusokra, idegen kulcsokra és a visszafordítható migrációkra. A séma integritása és a lekérdezések hatékonysága a fókusz.'
 model: sonnet
-tools: 'Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages'
+tools: 'Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages'
 ---
 
 # Adatbázis-szakértő — séma, migrációk, lekérdezések

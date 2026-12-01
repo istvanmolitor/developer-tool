@@ -6,7 +6,7 @@ description: >-
   feltételek és a kód viselkedése alapján, lefuttatja a tesztsort, és jelenti az
   eredményt. A fontos folyamatokat, él-eseteket és biztonsági határokat fedi le —
   nem a triviális gettereket. A hibát NEM maszkolja: ha valós bug, jelzi.
-tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages
+tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: sonnet
 ---
 

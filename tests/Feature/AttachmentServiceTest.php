@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Attachment;
+use App\Models\IncomingEmail;
 use App\Models\Project;
 use App\Services\AttachmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,9 +11,9 @@ uses(RefreshDatabase::class);
 
 /**
  * A throwaway projects directory, so attachment writes land somewhere real and
- * writable. Attachments live in `<projects_path>/attachments/<name>`, next to
- * the project directories rather than inside them, so the tests point the
- * configured projects path at this temp folder. It is removed in afterEach().
+ * writable. Attachments live in `<project path>/attachments`, inside the project's
+ * own directory, so the tests point the configured projects path at this temp
+ * folder (the factory derives each project's path from it). Removed in afterEach().
  */
 beforeEach(function (): void {
     $this->projectsPath = sys_get_temp_dir().'/attach-'.uniqid();
@@ -28,7 +29,7 @@ afterEach(function (): void {
  */
 function attachmentsDir(Project $project): string
 {
-    return config('developer-tool.projects_path').'/attachments/'.$project->name;
+    return rtrim($project->path, '/').'/attachments';
 }
 
 test('store writes the bytes into the central attachments folder and records the row', function () {
@@ -49,14 +50,12 @@ test('store writes the bytes into the central attachments folder and records the
         ->and(File::get($attachment->absolutePath()))->toBe('hello world');
 });
 
-test('the system project also stores in the central attachments folder, not inside itself', function () {
-    $project = Project::factory()->create();
+test('the system project keeps its attachments under the application root', function () {
+    $project = Project::factory()->create(['path' => '/some/unrelated/path']);
     $project->forceFill(['is_system' => true])->saveQuietly();
 
-    $attachment = app(AttachmentService::class)->store($project, 'x', 'sys.txt');
-
-    expect($attachment->absolutePath())->toBe(attachmentsDir($project).'/sys.txt')
-        ->and(File::get($attachment->absolutePath()))->toBe('x');
+    expect(app(AttachmentService::class)->directoryFor($project))
+        ->toBe(base_path('attachments'));
 });
 
 test('uploading the same filename twice keeps both files', function () {
@@ -139,6 +138,37 @@ test('syncProject prunes rows whose source file disappeared', function () {
     expect($second)->toHaveCount(1)
         ->and($second->first()->relative_path)->toBe('keep.txt')
         ->and($project->attachments()->where('relative_path', 'gone.txt')->exists())->toBeFalse();
+});
+
+test('syncProject prunes an uploaded row when its file is physically deleted', function () {
+    $project = Project::factory()->create();
+    $service = app(AttachmentService::class);
+
+    $uploaded = $service->store($project, 'the plan', 'terv.txt', source: 'upload');
+    expect(File::exists($uploaded->absolutePath()))->toBeTrue();
+
+    File::delete($uploaded->absolutePath());
+    $service->syncProject($project);
+
+    $this->assertModelMissing($uploaded);
+    expect($project->attachments()->whereKey($uploaded->id)->exists())->toBeFalse();
+});
+
+test('syncProject prunes a mail row and its email link when its file is physically deleted', function () {
+    $project = Project::factory()->create();
+    $service = app(AttachmentService::class);
+
+    $mail = $service->store($project, 'a melléklet', 'level.pdf', 'application/pdf', source: 'mail');
+    $email = IncomingEmail::factory()->create();
+    $email->attachments()->attach($mail->id);
+
+    expect($email->attachments()->count())->toBe(1);
+
+    File::delete($mail->absolutePath());
+    $service->syncProject($project);
+
+    $this->assertModelMissing($mail);
+    expect($email->attachments()->count())->toBe(0);
 });
 
 test('syncProject refreshes a sync row when its file changes', function () {

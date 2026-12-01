@@ -6,7 +6,7 @@ description: >-
   helyességi hibák és egyszerűsítési / újrahasznosítási / hatékonysági lehetőségek
   szempontjából. CSAK olvas és elemez — nem módosít kódot. A megállapításokat
   súlyosság szerint rendezve, konkrét fájl:sor hivatkozással adja vissza.
-tools: Read, Grep, Glob, Bash, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages
+tools: Read, Grep, Glob, Bash, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: opus
 ---
 

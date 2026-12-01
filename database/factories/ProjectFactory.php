@@ -22,7 +22,10 @@ class ProjectFactory extends Factory
 
         return [
             'name' => $name,
-            'path' => '/projects/'.$name,
+            // Derive the path from the configured projects directory so a test
+            // that points it at a writable temp folder gets attachments and
+            // docs under the project, not under the real `/projects`.
+            'path' => rtrim((string) config('developer-tool.projects_path', '/projects'), '/').'/'.$name,
             'description' => $this->faker->optional()->sentence(),
             'provision_status' => ProjectProvisionStatus::Ready,
         ];

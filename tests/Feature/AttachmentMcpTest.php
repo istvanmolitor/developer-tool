@@ -21,9 +21,9 @@ beforeEach(function () {
     Storage::fake('local');
     $this->projectsPath = sys_get_temp_dir().'/dev-tool-attach-mcp-'.uniqid();
     config(['developer-tool.projects_path' => $this->projectsPath]);
-    // Attachments live in `<projects_path>/attachments/<name>`, beside the
-    // project directories rather than inside them.
-    $this->attachmentsPath = $this->projectsPath.'/attachments/alpha';
+    // Attachments live in `<project path>/attachments`, inside the project's
+    // own directory.
+    $this->attachmentsPath = $this->projectsPath.'/alpha/attachments';
     mkdir($this->attachmentsPath, 0755, true);
 
     $this->project = Project::factory()->create(['name' => 'alpha', 'path' => $this->projectsPath.'/alpha']);

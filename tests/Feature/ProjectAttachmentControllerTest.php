@@ -12,8 +12,9 @@ uses(RefreshDatabase::class);
 
 /**
  * A throwaway projects directory, so uploaded files land somewhere real and
- * writable. Attachments live in `<projects_path>/attachments/<name>`, beside the
- * project directories rather than inside them. Removed in afterEach().
+ * writable. Attachments live in `<project path>/attachments`, inside the project's
+ * own directory (the factory derives each project's path from the configured
+ * projects directory). Removed in afterEach().
  */
 beforeEach(function (): void {
     $this->projectsPath = sys_get_temp_dir().'/project-attachments-'.uniqid();
@@ -37,7 +38,7 @@ function attachmentProject(): Project
  */
 function projectAttachmentsDir(Project $project): string
 {
-    return config('developer-tool.projects_path').'/attachments/'.$project->name;
+    return rtrim($project->path, '/').'/attachments';
 }
 
 test('an uploaded file records who uploaded it, and the index shows it', function () {

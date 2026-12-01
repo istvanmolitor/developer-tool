@@ -7,7 +7,7 @@ description: >-
   milyen architekturális döntésekkel és kompromisszumokkal. A tervet a `docs/plans/`
   mappába írja. NEM ír alkalmazáskódot — a HOGYAN tervét adja, a megvalósítást a
   fejlesztő agentek végzik.
-tools: Read, Grep, Glob, Bash, Write, Edit, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages
+tools: Read, Grep, Glob, Bash, Write, Edit, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: opus
 ---
 

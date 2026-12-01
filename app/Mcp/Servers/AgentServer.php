@@ -5,6 +5,7 @@ namespace App\Mcp\Servers;
 use App\Mcp\Tools\GetPromptRunTool;
 use App\Mcp\Tools\ListAgentsTool;
 use App\Mcp\Tools\RunAgentTool;
+use App\Mcp\Tools\SearchPromptRunsTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -34,6 +35,9 @@ use Laravel\Mcp\Server\Tool;
        leírása alapján indul.
     3. A futás háttérben történik: a `get-prompt-run` eszközzel kérdezheted le
        az állapotát (pending, running, completed, failed) és a kimenetét.
+    4. A `search-prompt-runs` eszközzel a korábbi futtatások promptjában és
+       kimenetében kereshetsz szabad szöveggel: kiderül, kapott-e már valaki
+       hasonló feladatot és mi lett az eredménye.
     TXT)]
 class AgentServer extends Server
 {
@@ -44,5 +48,6 @@ class AgentServer extends Server
         ListAgentsTool::class,
         RunAgentTool::class,
         GetPromptRunTool::class,
+        SearchPromptRunsTool::class,
     ];
 }

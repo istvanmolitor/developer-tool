@@ -9,6 +9,8 @@ use App\Mcp\Tools\GetTaskTool;
 use App\Mcp\Tools\ListTaskCommentsTool;
 use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\NextTaskTool;
+use App\Mcp\Tools\SearchCommentsTool;
+use App\Mcp\Tools\SearchTasksTool;
 use App\Mcp\Tools\UpdateTaskTool;
 use App\Models\AgentContext;
 use App\Repositories\Contracts\PromptRunRepository;
@@ -36,6 +38,9 @@ use Laravel\Mcp\Server\Tool;
     3. Egy feladat hozzászólásait a `list-task-comments` eszközzel olvashatod,
        új hozzászólást (pl. haladás, kérdés, eredmény) az `add-task-comment`
        eszközzel írhatsz.
+    4. Ha nem tudod, melyik feladatról van szó, keress: a `search-tasks` a
+       feladatok címében és leírásában, a `search-comments` a hozzászólásokban
+       keres szabad szöveggel. A találat azonosítójával utána `get-task`.
 
     Egy feladat opcionálisan agenthez rendelhető. A `create-task` és
     `update-task` `agent` paraméterének az agent nevét (vagy azonosítóját) add
@@ -68,6 +73,8 @@ class TaskServer extends Server
         DeleteTaskTool::class,
         ListTaskCommentsTool::class,
         AddTaskCommentTool::class,
+        SearchTasksTool::class,
+        SearchCommentsTool::class,
     ];
 
     /**

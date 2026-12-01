@@ -3,7 +3,7 @@ name: debugger
 title: Hibakereső
 description: 'Hibakereső / debugger agent. Egy bejelentett hibát reprodukál, megtalálja a gyökérokot, elvégzi a legkisebb helyes javítást, majd teszttel bizonyítja, hogy a hiba megszűnt és nem tört el más. A tünet kezelése helyett a valódi okot javítja.'
 model: opus
-tools: 'Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages'
+tools: 'Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages'
 ---
 
 # Hibakereső — reprodukció, gyökérok, javítás, bizonyítás

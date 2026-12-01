@@ -6,7 +6,7 @@ description: >-
   rendszeréhez illő felületeket tervez és valósít meg: elrendezés, komponens-stílus,
   tipográfia, térköz, sötét mód. A meglévő Tailwind-rendszert követi, nem talál ki
   új dizájnnyelvet. A kliensoldali logikát a frontend-fejlesztőre hagyja.
-tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages
+tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: sonnet
 ---
 

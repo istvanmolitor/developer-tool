@@ -6,7 +6,7 @@ description: >-
   és navigációt ír és módosít a meglévő konvenciók szerint. Használja a Wayfinder
   típusos route-függvényeit a hardcode-olt URL-ek helyett, és a projekt UI-mintáit.
   A szerveroldali logikát a backend agentre hagyja.
-tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages
+tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: sonnet
 ---
 

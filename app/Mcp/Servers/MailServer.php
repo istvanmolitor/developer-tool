@@ -3,6 +3,7 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\ReplyEmailTool;
+use App\Mcp\Tools\SearchMailTool;
 use App\Mcp\Tools\SendEmailTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -28,6 +29,9 @@ use Laravel\Mcp\Server\Tool;
     - `send-email`: új levél küldése a hozzád rendelt postafiókból (nem válasz). Csak
       abból a postafiókból küldhetsz, amely hozzád van rendelve. Ha több is van, a
       `from` mezőben add meg, melyikből.
+    - `search-mail`: keresés a hozzád rendelt postafiókok beérkezett és elküldött
+      leveleiben (tárgy, szöveg, feladó/címzett). Válasz előtt ezzel nézheted meg,
+      mit kért vagy írt korábban ugyanaz a feladó.
 
     A postafiók beállításától függően a levél azonnal kimegy, vagy piszkozatként
     jóváhagyásra vár.
@@ -45,5 +49,6 @@ class MailServer extends Server
     protected array $tools = [
         ReplyEmailTool::class,
         SendEmailTool::class,
+        SearchMailTool::class,
     ];
 }
