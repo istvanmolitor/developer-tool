@@ -7,15 +7,21 @@ use App\Mcp\Tools\ReplyEmailTool;
 use App\Mcp\Tools\SendEmailTool;
 use App\Models\Agent;
 use App\Models\Attachment;
+use App\Models\Document;
 use App\Models\IncomingEmail;
 use App\Models\Mailbox;
 use App\Models\OutgoingEmail;
 use App\Models\Project;
 use App\Models\PromptRun;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
     Mail::fake();
+    // Documents attached to a mail are materialised as real files under the
+    // project's attachments folder, so point the projects path at a temp dir.
+    $this->projectsPath = sys_get_temp_dir().'/mail-mcp-'.uniqid();
+    config(['developer-tool.projects_path' => $this->projectsPath]);
     $this->run = PromptRun::factory()->create();
     $this->email = IncomingEmail::factory()->create([
         'from_address' => 'customer@example.test',
@@ -25,6 +31,7 @@ beforeEach(function () {
 
 afterEach(function () {
     putenv(MailServer::PROMPT_RUN_ENV);
+    File::deleteDirectory($this->projectsPath);
 });
 
 function startMailServerFor(PromptRun $run): void
@@ -228,6 +235,102 @@ test('send-email refuses to work outside an e-mail run', function () {
         'subject' => 'Hírlevél',
         'body' => 'Üdvözlünk!',
     ])->assertHasErrors(['csak egy agent-futásból használható']);
+
+    expect(OutgoingEmail::count())->toBe(0);
+});
+
+test('send-email attaches an existing attachment and a project document', function () {
+    $agent = Agent::factory()->create();
+    $project = Project::factory()->create();
+    $run = runForAgent($agent, $project);
+    Mailbox::factory()->create(['agent_id' => $agent->id, 'project_id' => $project->id, 'auto_reply' => false]);
+
+    $attachment = Attachment::factory()->create(['project_id' => $project->id]);
+    $document = Document::factory()->create([
+        'project_id' => $project->id,
+        'path' => 'specs/offer.md',
+        'content' => '# Ajánlat',
+    ]);
+    startMailServerFor($run);
+
+    MailServer::tool(SendEmailTool::class, [
+        'to' => ['customer@example.test'],
+        'subject' => 'Ajánlat',
+        'body' => 'Csatolva.',
+        'attachment_ids' => [$attachment->id],
+        'document_paths' => [$document->path],
+    ])->assertOk()->assertSee('piszkozat');
+
+    // The document was materialised into a markdown attachment in the project.
+    $docAttachment = Attachment::where('source', 'document')->sole();
+    expect($docAttachment)
+        ->project_id->toBe($project->id)
+        ->filename->toBe('offer.md')
+        ->mime_type->toBe('text/markdown');
+
+    $sentIds = OutgoingEmail::sole()->attachments()->pluck('attachments.id')->all();
+    expect($sentIds)->toHaveCount(2)
+        ->toContain($attachment->id)
+        ->toContain($docAttachment->id);
+});
+
+test('send-email rejects a document that is not in the mailbox project', function () {
+    $agent = Agent::factory()->create();
+    $project = Project::factory()->create();
+    $run = runForAgent($agent, $project);
+    Mailbox::factory()->create(['agent_id' => $agent->id, 'project_id' => $project->id, 'auto_reply' => true]);
+
+    $foreignDoc = Document::factory()->create([
+        'project_id' => Project::factory()->create()->id,
+        'path' => 'specs/secret.md',
+    ]);
+    startMailServerFor($run);
+
+    MailServer::tool(SendEmailTool::class, [
+        'to' => ['customer@example.test'],
+        'subject' => 'Hírlevél',
+        'body' => 'Üdv',
+        'document_paths' => [$foreignDoc->path],
+    ])->assertHasErrors(['Nincs ilyen útvonalú dokumentum']);
+
+    expect(OutgoingEmail::count())->toBe(0);
+    expect(Attachment::where('source', 'document')->count())->toBe(0);
+});
+
+test('reply-email attaches an attachment and a document from the mailbox project', function () {
+    $project = Project::factory()->create();
+    $this->email->mailbox->update(['project_id' => $project->id]);
+
+    $attachment = Attachment::factory()->create(['project_id' => $project->id]);
+    $document = Document::factory()->create([
+        'project_id' => $project->id,
+        'path' => 'notes/reply.md',
+    ]);
+    startMailServerFor($this->run);
+
+    MailServer::tool(ReplyEmailTool::class, [
+        'incoming_email_id' => $this->email->id,
+        'body' => 'Mellékelve.',
+        'attachment_ids' => [$attachment->id],
+        'document_paths' => [$document->path],
+    ])->assertOk()->assertSee('piszkozat');
+
+    expect(OutgoingEmail::sole()->attachments()->count())->toBe(2);
+    expect(Attachment::where('source', 'document')->sole()->filename)->toBe('reply.md');
+});
+
+test('reply-email rejects an attachment from another project', function () {
+    $project = Project::factory()->create();
+    $this->email->mailbox->update(['project_id' => $project->id]);
+
+    $foreign = Attachment::factory()->create(['project_id' => Project::factory()->create()->id]);
+    startMailServerFor($this->run);
+
+    MailServer::tool(ReplyEmailTool::class, [
+        'incoming_email_id' => $this->email->id,
+        'body' => 'Válasz',
+        'attachment_ids' => [$foreign->id],
+    ])->assertHasErrors(['másik projekthez tartozik']);
 
     expect(OutgoingEmail::count())->toBe(0);
 });

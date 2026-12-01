@@ -89,8 +89,17 @@ fi
 # miatt a /var/www/html-ből futó frissítés kihagyja a postinstall-t, és elrontja a binárist.
 ARG CLAUDE_CODE_VERSION=2.1.332
 ENV DISABLE_AUTOUPDATER=1
+# A csomag bin/claude.exe-je induláskor csak egy launcher; a platform-natív
+# binárist az install.cjs (a csomag postinstallja) másolja a helyére, a csomag
+# SAJÁT bin mappájába (/usr/lib/node_modules/.../bin/claude.exe). Ez a
+# /usr/bin/claude szimlinken át mindenki PATH-ján elérhető, és NEM a ~/.claude
+# alatt van, így a futásidejű ~/.claude mount nem árnyékolja. Ezért itt futnia
+# KELL a scriptnek (semmi --ignore-scripts). A záró `claude --version` buildkor
+# elbuktatja az image-et, ha a bináris mégsem települt — nehogy újra némán
+# törött image kerüljön ki.
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
-    && node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+    && node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs" \
+    && claude --version
 
 RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.5
 

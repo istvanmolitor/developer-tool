@@ -352,3 +352,41 @@ test('guests cannot read a run output', function () {
 
     $this->getJson(route('prompt-runs.show', $run))->assertUnauthorized();
 });
+
+test('a pending run nothing has picked up is flagged stale', function () {
+    config(['developer-tool.run_stale_after' => 30]);
+
+    $this->travel(-5)->minutes();
+    $stuck = PromptRun::factory()->create(['status' => PromptRunStatus::Pending]);
+    $this->travelBack();
+
+    $fresh = PromptRun::factory()->create(['status' => PromptRunStatus::Pending]);
+
+    expect($stuck->stale)->toBeTrue();
+    expect($fresh->stale)->toBeFalse();
+});
+
+test('a running run is flagged stale only once it outlives the claude timeout', function () {
+    config(['developer-tool.claude.timeout' => 1800]);
+
+    $working = PromptRun::factory()->create([
+        'status' => PromptRunStatus::Running,
+        'started_at' => now()->subMinute(),
+    ]);
+    $stuck = PromptRun::factory()->create([
+        'status' => PromptRunStatus::Running,
+        'started_at' => now()->subMinutes(40),
+    ]);
+
+    expect($working->stale)->toBeFalse();
+    expect($stuck->stale)->toBeTrue();
+});
+
+test('a finished run is never stale and the flag is serialized for the frontend', function () {
+    $this->travel(-5)->minutes();
+    $done = PromptRun::factory()->completed()->create();
+    $this->travelBack();
+
+    expect($done->stale)->toBeFalse();
+    expect($done->toArray())->toHaveKey('stale', false);
+});

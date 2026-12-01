@@ -102,4 +102,19 @@ return [
         'home' => env('DEVELOPER_TOOL_CLAUDE_HOME'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Stale Run Threshold
+    |--------------------------------------------------------------------------
+    |
+    | Seconds a prompt run may sit in the queue (status "pending", not yet
+    | picked up) before the UI flags it as stuck. A run still waiting after
+    | this long usually means no queue worker is processing the jobs (or the
+    | worker is overloaded), so the chat warns the user instead of spinning
+    | forever. A running job is flagged once it outlives the claude timeout.
+    |
+    */
+
+    'run_stale_after' => (int) env('DEVELOPER_TOOL_RUN_STALE_AFTER', 30),
+
 ];

@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\Document;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Data access for {@see Document} rows.
@@ -11,6 +12,14 @@ use App\Models\Document;
  */
 interface DocumentRepository extends Repository
 {
+    /**
+     * The project's documents whose path is in the given set.
+     *
+     * @param  array<int, string>  $paths
+     * @return Collection<int, Document>
+     */
+    public function byProjectPaths(int $projectId, array $paths): Collection;
+
     /**
      * Update the row for the given project and path, or create it when it does
      * not exist yet.

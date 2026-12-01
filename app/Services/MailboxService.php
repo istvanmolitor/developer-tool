@@ -263,11 +263,13 @@ class MailboxService
      * Record the agent's reply to a message, from the mailbox the message arrived in.
      * With automatic replies on it is sent right away; otherwise it waits as a draft.
      *
+     * @param  list<int>  $attachmentIds  Ids of existing attachments to send with the reply.
+     *
      * @throws RuntimeException When the message has no sender or was already answered.
      */
-    public function reply(IncomingEmail $incomingEmail, string $body, ?PromptRun $promptRun = null): OutgoingEmail
+    public function reply(IncomingEmail $incomingEmail, string $body, array $attachmentIds = [], ?PromptRun $promptRun = null): OutgoingEmail
     {
-        $outgoing = DB::transaction(function () use ($incomingEmail, $body, $promptRun): OutgoingEmail {
+        $outgoing = DB::transaction(function () use ($incomingEmail, $body, $attachmentIds, $promptRun): OutgoingEmail {
             // Lock the message so two parallel calls cannot both answer it.
             $locked = $this->incomingEmails->lockForUpdate($incomingEmail->getKey());
 
@@ -279,7 +281,7 @@ class MailboxService
                 throw new RuntimeException('Erre a levélre már született válasz.');
             }
 
-            return $locked->replies()->create([
+            $reply = $locked->replies()->create([
                 'mailbox_id' => $locked->mailbox_id,
                 'prompt_run_id' => $promptRun?->id,
                 'to' => [$locked->from_address],
@@ -288,6 +290,12 @@ class MailboxService
                 'in_reply_to' => $locked->message_id,
                 'status' => OutgoingEmailStatus::Draft,
             ]);
+
+            if ($attachmentIds !== []) {
+                $reply->attachments()->sync(array_values(array_unique($attachmentIds)));
+            }
+
+            return $reply;
         });
 
         if ($outgoing->mailbox->auto_reply) {

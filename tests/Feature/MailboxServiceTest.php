@@ -264,7 +264,7 @@ test('without automatic replies a reply is stored as a draft to the sender', fun
     ]);
     $run = PromptRun::factory()->create();
 
-    $reply = app(MailboxService::class)->reply($email, 'Javítottuk.', $run);
+    $reply = app(MailboxService::class)->reply($email, 'Javítottuk.', [], $run);
 
     expect($reply->fresh())
         ->mailbox_id->toBe($email->mailbox_id)

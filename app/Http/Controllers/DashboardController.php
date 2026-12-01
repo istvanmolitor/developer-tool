@@ -152,7 +152,7 @@ class DashboardController extends Controller
                 ->with('agent:id,name,avatar_path')
                 ->latest('id')
                 ->limit(self::CHAT_MESSAGE_LIMIT)
-                ->get(['id', 'agent_context_id', 'prompt', 'status', 'exit_code', 'output', 'error_output', 'created_at'])
+                ->get(['id', 'agent_context_id', 'prompt', 'status', 'exit_code', 'output', 'error_output', 'created_at', 'started_at'])
                 ->reverse()
                 ->values()
                 ->all(),

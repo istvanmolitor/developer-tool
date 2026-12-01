@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Attachment;
+use App\Models\Document;
 use App\Models\IncomingEmail;
 use App\Models\Project;
 use App\Models\Task;
@@ -125,6 +126,29 @@ class AttachmentService
             'uploaded_by_user_id' => $uploadedBy?->id,
             'relative_path' => null,
         ]);
+    }
+
+    /**
+     * Materialise a project document into a sendable attachment: its Markdown
+     * content is written as a `.md` file in the document's own project, so the
+     * doc can ride the normal mail attachment path. The project comes from the
+     * document, which always has one.
+     */
+    public function storeFromDocument(Document $document): Attachment
+    {
+        $filename = basename($document->path);
+
+        if (! str_ends_with(mb_strtolower($filename), '.md')) {
+            $filename .= '.md';
+        }
+
+        return $this->store(
+            $document->project,
+            (string) $document->content,
+            $filename,
+            'text/markdown',
+            'document',
+        );
     }
 
     /**

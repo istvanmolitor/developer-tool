@@ -4,6 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\Document;
 use App\Repositories\Contracts\DocumentRepository;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * @extends EloquentRepository<Document>
@@ -13,6 +14,14 @@ class EloquentDocumentRepository extends EloquentRepository implements DocumentR
     protected function model(): string
     {
         return Document::class;
+    }
+
+    public function byProjectPaths(int $projectId, array $paths): Collection
+    {
+        return $this->newQuery()
+            ->where('project_id', $projectId)
+            ->whereIn('path', array_values(array_unique($paths)))
+            ->get();
     }
 
     public function upsertForProjectPath(int $projectId, string $path, array $attributes): Document

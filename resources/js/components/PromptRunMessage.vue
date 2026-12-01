@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { usePage } from "@inertiajs/vue3";
-import { Bot, CheckCircle2, Clock, Loader2, XCircle } from "@lucide/vue";
+import {
+    AlertTriangle,
+    Bot,
+    CheckCircle2,
+    Clock,
+    Loader2,
+    XCircle,
+} from "@lucide/vue";
 import { computed } from "vue";
 import AgentAvatar from "@/components/AgentAvatar.vue";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +23,12 @@ export type ChatPromptRun = {
     output: string | null;
     error_output: string | null;
     created_at: string;
+    /**
+     * Server-derived flag: the run looks stuck rather than in progress — a
+     * pending run nothing has picked up (usually no queue worker), or a running
+     * run that outlived its timeout.
+     */
+    stale?: boolean;
     /** The agent that ran this prompt, or null for plain claude. */
     agent?: { name: string; avatar_url: string | null } | null;
 };
@@ -91,7 +104,9 @@ function formatDate(value: string): string {
                 >
                     <p
                         v-if="
-                            run.status === 'pending' || run.status === 'running'
+                            (run.status === 'pending' ||
+                                run.status === 'running') &&
+                            !run.stale
                         "
                         class="flex items-center gap-2 text-muted-foreground"
                     >
@@ -102,6 +117,28 @@ function formatDate(value: string): string {
                                 : "Dolgozik…"
                         }}
                     </p>
+                    <div
+                        v-else-if="
+                            (run.status === 'pending' ||
+                                run.status === 'running') &&
+                            run.stale
+                        "
+                        class="flex items-start gap-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400"
+                    >
+                        <AlertTriangle class="mt-0.5 size-4 shrink-0" />
+                        <span>
+                            <template v-if="run.status === 'pending'">
+                                Ez a futás már egy ideje várakozik, és még semmi
+                                nem kezdte el feldolgozni. Valószínűleg nem fut a
+                                feldolgozó (queue worker), vagy túl van terhelve.
+                            </template>
+                            <template v-else>
+                                Ez a futás túllépte az időkorlátot, és úgy tűnik,
+                                elakadt. Lehet, hogy a feldolgozó (queue worker)
+                                közben leállt.
+                            </template>
+                        </span>
+                    </div>
                     <pre
                         v-if="run.output"
                         class="font-sans wrap-anywhere whitespace-pre-wrap"

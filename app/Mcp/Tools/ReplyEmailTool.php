@@ -3,8 +3,12 @@
 namespace App\Mcp\Tools;
 
 use App\Enums\OutgoingEmailStatus;
+use App\Mcp\Concerns\ResolvesMailAttachments;
 use App\Mcp\Servers\MailServer;
+use App\Repositories\Contracts\AttachmentRepository;
+use App\Repositories\Contracts\DocumentRepository;
 use App\Repositories\Contracts\IncomingEmailRepository;
+use App\Services\AttachmentService;
 use App\Services\MailboxService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -17,14 +21,26 @@ use RuntimeException;
 
 #[Name('reply-email')]
 #[Title('Válasz egy levélre')]
-#[Description('Válasz a feldolgozásra kapott levél feladójának, abból a postafiókból, amelybe a levél érkezett. Levelenként egyszer használható. A postafiók beállításától függően a válasz azonnal kimegy, vagy piszkozatként jóváhagyásra vár.')]
+#[Description('Válasz a feldolgozásra kapott levél feladójának, abból a postafiókból, amelybe a levél érkezett. Csatolhatsz hozzá már létező csatolmányokat (attachment_ids) és a postafiók projektjének dokumentumait is (document_paths). Levelenként egyszer használható. A postafiók beállításától függően a válasz azonnal kimegy, vagy piszkozatként jóváhagyásra vár.')]
 class ReplyEmailTool extends Tool
 {
-    public function handle(Request $request, MailboxService $mailboxes, IncomingEmailRepository $incomingEmails): Response
-    {
+    use ResolvesMailAttachments;
+
+    public function handle(
+        Request $request,
+        MailboxService $mailboxes,
+        IncomingEmailRepository $incomingEmails,
+        AttachmentRepository $attachmentRepository,
+        DocumentRepository $documentRepository,
+        AttachmentService $attachments,
+    ): Response {
         $validated = $request->validate([
             'incoming_email_id' => ['required', 'integer'],
             'body' => ['required', 'string', 'max:50000'],
+            'attachment_ids' => ['nullable', 'array'],
+            'attachment_ids.*' => ['integer'],
+            'document_paths' => ['nullable', 'array'],
+            'document_paths.*' => ['string'],
         ]);
 
         $promptRunId = (int) getenv(MailServer::PROMPT_RUN_ENV);
@@ -40,8 +56,22 @@ class ReplyEmailTool extends Tool
             return Response::error("A(z) {$validated['incoming_email_id']} azonosítójú levelet nem ebben a futásban kaptad, ezért nem válaszolhatsz rá.");
         }
 
+        // The reply goes from the mailbox the message arrived in, so files are scoped to its project.
+        $attachmentIds = $this->resolveMailAttachmentIds(
+            $incomingEmail->mailbox,
+            $validated['attachment_ids'] ?? [],
+            $validated['document_paths'] ?? [],
+            $attachmentRepository,
+            $documentRepository,
+            $attachments,
+        );
+
+        if (is_string($attachmentIds)) {
+            return Response::error($attachmentIds);
+        }
+
         try {
-            $reply = $mailboxes->reply($incomingEmail, $validated['body'], $incomingEmail->promptRun);
+            $reply = $mailboxes->reply($incomingEmail, $validated['body'], $attachmentIds, $incomingEmail->promptRun);
         } catch (RuntimeException $exception) {
             return Response::error($exception->getMessage());
         }
@@ -65,6 +95,12 @@ class ReplyEmailTool extends Tool
             'body' => $schema->string()
                 ->description('A válasz szövege (sima szöveg). A tárgy és a címzett automatikusan az eredeti levélből jön.')
                 ->required(),
+            'attachment_ids' => $schema->array()
+                ->description('Opcionális: a válaszhoz csatolandó, már létező csatolmányok azonosítói. Az azonosítókat a list-attachments vagy a create-attachment adja. Minden csatolmánynak a postafiók projektjéhez (vagy egyik projekthez sem) kell tartoznia.')
+                ->items($schema->integer()),
+            'document_paths' => $schema->array()
+                ->description('Opcionális: a postafiók projektjének csatolandó dokumentumai, a search-documents által adott path értékükkel (a projekt docs mappáján belüli útvonal). Mindegyik Markdown fájlként kerül a levélbe.')
+                ->items($schema->string()),
         ];
     }
 }

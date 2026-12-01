@@ -8,6 +8,7 @@ use App\Services\Search\IndexedInSearch;
 use App\Services\Search\Searchable;
 use Database\Factories\PromptRunFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +45,14 @@ class PromptRun extends Model implements Searchable
     ];
 
     /**
+     * Expose the derived {@see stale()} flag to the frontend, so the chat can
+     * warn about a run nothing is processing.
+     *
+     * @var list<string>
+     */
+    protected $appends = ['stale'];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -55,6 +64,37 @@ class PromptRun extends Model implements Searchable
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether the run looks stuck rather than simply in progress: a `pending`
+     * run no worker has picked up within {@see config('developer-tool.run_stale_after')}
+     * seconds (usually no queue worker is running), or a `running` run that has
+     * outlived the claude timeout. The UI turns this into a visible warning
+     * instead of an endless spinner. Not persisted — computed on read, so it
+     * reflects the current moment on every poll.
+     *
+     * @return Attribute<bool, never>
+     */
+    protected function stale(): Attribute
+    {
+        return Attribute::get(function (): bool {
+            if ($this->status === PromptRunStatus::Pending) {
+                $threshold = (int) config('developer-tool.run_stale_after', 30);
+
+                return $this->created_at !== null
+                    && $this->created_at->lt(now()->subSeconds($threshold));
+            }
+
+            if ($this->status === PromptRunStatus::Running) {
+                $timeout = (int) config('developer-tool.claude.timeout', 1800);
+
+                return $this->started_at !== null
+                    && $this->started_at->lt(now()->subSeconds($timeout + 60));
+            }
+
+            return false;
+        });
     }
 
     /**

@@ -33,6 +33,11 @@ use Laravel\Mcp\Server\Tool;
       leveleiben (tárgy, szöveg, feladó/címzett). Válasz előtt ezzel nézheted meg,
       mit kért vagy írt korábban ugyanaz a feladó.
 
+    Mindkét küldő eszközhöz fájlt is csatolhatsz: a már létező csatolmányokat az
+    `attachment_ids` mezőben (az azonosítókat a list-attachments adja), a projekt
+    dokumentumait pedig a `document_paths` mezőben, a search-documents által adott
+    `path` értékükkel. A fájloknak a postafiók projektjéhez kell tartozniuk.
+
     A postafiók beállításától függően a levél azonnal kimegy, vagy piszkozatként
     jóváhagyásra vár.
     TXT)]

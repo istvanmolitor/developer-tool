@@ -3,11 +3,13 @@
 namespace App\Mcp\Tools;
 
 use App\Enums\OutgoingEmailStatus;
+use App\Mcp\Concerns\ResolvesMailAttachments;
 use App\Mcp\Servers\MailServer;
-use App\Models\Attachment;
 use App\Models\Mailbox;
 use App\Repositories\Contracts\AttachmentRepository;
+use App\Repositories\Contracts\DocumentRepository;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Services\AttachmentService;
 use App\Services\MailboxService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Collection;
@@ -20,14 +22,18 @@ use Laravel\Mcp\Server\Tool;
 
 #[Name('send-email')]
 #[Title('Új levél küldése')]
-#[Description('Új levél küldése egy postafiókból, amely hozzád van rendelve. Csak a hozzád rendelt postafiókból küldhetsz, más postafiókból nem. A postafiók beállításától függően a levél azonnal kimegy, vagy piszkozatként jóváhagyásra vár. Ez nem válasz egy beérkezett levélre — arra a reply-email eszköz való.')]
+#[Description('Új levél küldése egy postafiókból, amely hozzád van rendelve. Csak a hozzád rendelt postafiókból küldhetsz, más postafiókból nem. Csatolhatsz hozzá már létező csatolmányokat (attachment_ids) és a postafiók projektjének dokumentumait is (document_paths). A postafiók beállításától függően a levél azonnal kimegy, vagy piszkozatként jóváhagyásra vár. Ez nem válasz egy beérkezett levélre — arra a reply-email eszköz való.')]
 class SendEmailTool extends Tool
 {
+    use ResolvesMailAttachments;
+
     public function handle(
         Request $request,
         MailboxService $mailboxes,
         PromptRunRepository $promptRuns,
         AttachmentRepository $attachmentRepository,
+        DocumentRepository $documentRepository,
+        AttachmentService $attachments,
     ): Response {
         $validated = $request->validate([
             'to' => ['required', 'array', 'min:1'],
@@ -36,6 +42,8 @@ class SendEmailTool extends Tool
             'body' => ['required', 'string', 'max:50000'],
             'attachment_ids' => ['nullable', 'array'],
             'attachment_ids.*' => ['integer'],
+            'document_paths' => ['nullable', 'array'],
+            'document_paths.*' => ['string'],
             'from' => ['nullable', 'string'],
         ]);
 
@@ -59,22 +67,17 @@ class SendEmailTool extends Tool
             return Response::error($mailbox);
         }
 
-        $attachmentIds = array_values(array_unique($validated['attachment_ids'] ?? []));
-        $related = $attachmentRepository->byIds($attachmentIds);
-
-        if (count($related) !== count($attachmentIds)) {
-            $missing = array_diff($attachmentIds, $related->pluck('id')->all());
-
-            return Response::error('Nincs ilyen azonosítójú csatolmány: '.implode(', ', $missing).'. Használd a list-attachments eszközt a létező csatolmányokhoz.');
-        }
-
-        // A file belonging to another project must not be sent from this mailbox.
-        $foreign = $related->filter(
-            fn (Attachment $attachment): bool => $attachment->project_id !== null && $attachment->project_id !== $mailbox->project_id,
+        $attachmentIds = $this->resolveMailAttachmentIds(
+            $mailbox,
+            $validated['attachment_ids'] ?? [],
+            $validated['document_paths'] ?? [],
+            $attachmentRepository,
+            $documentRepository,
+            $attachments,
         );
 
-        if ($foreign->isNotEmpty()) {
-            return Response::error('A(z) '.$foreign->pluck('id')->join(', ')." csatolmány másik projekthez tartozik, nem küldhető a(z) „{$mailbox->name}” postafiókból.");
+        if (is_string($attachmentIds)) {
+            return Response::error($attachmentIds);
         }
 
         $outgoing = $mailboxes->compose(
@@ -147,6 +150,9 @@ class SendEmailTool extends Tool
             'attachment_ids' => $schema->array()
                 ->description('Opcionális: a levélhez csatolandó, már létező csatolmányok azonosítói. Az azonosítókat a list-attachments vagy a create-attachment adja. Minden csatolmánynak a postafiók projektjéhez (vagy egyik projekthez sem) kell tartoznia.')
                 ->items($schema->integer()),
+            'document_paths' => $schema->array()
+                ->description('Opcionális: a postafiók projektjének csatolandó dokumentumai, a search-documents által adott path értékükkel (a projekt docs mappáján belüli útvonal). Mindegyik Markdown fájlként kerül a levélbe.')
+                ->items($schema->string()),
             'from' => $schema->string()
                 ->description('Csak ha több postafiók van hozzád rendelve: annak a postafióknak az e-mail címe, amelyikből küldeni szeretnél.'),
         ];
