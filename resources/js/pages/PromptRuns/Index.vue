@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/table';
 import { useListFilters } from '@/composables/useListFilters';
 import projects from '@/routes/projects';
+import { index as analysisIndex } from '@/routes/analysis';
 import { clear, index, show } from '@/routes/prompt-runs';
 
 type Option = { value: string; label: string };
@@ -95,7 +96,10 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Promptok', href: index().url }],
+        breadcrumbs: [
+            { title: 'Elemzés', href: analysisIndex().url },
+            { title: 'Prompt futások', href: index().url },
+        ],
     },
 });
 

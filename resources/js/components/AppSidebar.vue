@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
-    Activity,
     BookOpen,
     Bot,
+    ChartColumn,
     FolderKanban,
     LayoutGrid,
     ListTodo,
-    MessagesSquare,
     ScrollText,
     Settings,
 } from '@lucide/vue';
@@ -25,9 +24,8 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import agents from '@/routes/agents';
+import { index as analysis } from '@/routes/analysis';
 import { edit as appSettings } from '@/routes/app-settings';
-import { index as agentContexts } from '@/routes/agent-contexts';
-import { index as mcpToolCalls } from '@/routes/mcp-tool-calls';
 import { dashboard } from '@/routes';
 import projects from '@/routes/projects';
 import promptRoutes from '@/routes/prompts';
@@ -65,14 +63,9 @@ const footerNavItems: NavItem[] = [
         icon: ScrollText,
     },
     {
-        title: 'Kontextusok',
-        href: agentContexts(),
-        icon: MessagesSquare,
-    },
-    {
-        title: 'MCP hívások',
-        href: mcpToolCalls(),
-        icon: Activity,
+        title: 'Elemzés',
+        href: analysis(),
+        icon: ChartColumn,
     },
     {
         title: 'Beállítások',

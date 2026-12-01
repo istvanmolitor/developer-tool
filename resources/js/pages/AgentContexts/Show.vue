@@ -9,6 +9,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { index as analysisIndex } from '@/routes/analysis';
 import { index } from '@/routes/agent-contexts';
 import { show as mcpShow } from '@/routes/mcp-tool-calls';
 
@@ -63,7 +64,10 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Kontextusok', href: index().url }],
+        breadcrumbs: [
+            { title: 'Elemzés', href: analysisIndex().url },
+            { title: 'Kontextusok', href: index().url },
+        ],
     },
 });
 

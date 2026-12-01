@@ -8,7 +8,6 @@ import Heading from '@/components/Heading.vue';
 import ListSearchInput from '@/components/ListSearchInput.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import type { Paginator } from '@/components/PaginationBar.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Select,
@@ -27,6 +26,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useListFilters } from '@/composables/useListFilters';
+import { index as analysisIndex } from '@/routes/analysis';
 import { index, show } from '@/routes/agent-contexts';
 
 type Option = { value: string; label: string };
@@ -65,7 +65,10 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Kontextusok', href: index().url }],
+        breadcrumbs: [
+            { title: 'Elemzés', href: analysisIndex().url },
+            { title: 'Kontextusok', href: index().url },
+        ],
     },
 });
 
@@ -107,13 +110,6 @@ function openContext(context: AgentContext): void {
 
 function formatDate(value: string | null): string {
     return value ? new Date(value).toLocaleString('hu-HU') : '—';
-}
-
-function truncate(value: string | null, max = 80): string {
-    if (!value) return '—';
-    const squished = value.replace(/\s+/g, ' ').trim();
-
-    return squished.length > max ? `${squished.slice(0, max)}…` : squished;
 }
 </script>
 
@@ -180,14 +176,12 @@ function truncate(value: string | null, max = 80): string {
         <Table>
             <TableHeader>
                 <TableRow class="hover:bg-transparent">
-                    <TableHead>Indult</TableHead>
-                    <TableHead>Típus</TableHead>
-                    <TableHead>Cím</TableHead>
-                    <TableHead>Agent</TableHead>
+                    <TableHead class="text-right">ID</TableHead>
                     <TableHead>Projekt</TableHead>
+                    <TableHead>Agent</TableHead>
+                    <TableHead>Feladat</TableHead>
                     <TableHead>Felhasználó</TableHead>
-                    <TableHead class="text-right">Futások</TableHead>
-                    <TableHead>Utolsó aktivitás</TableHead>
+                    <TableHead>Indult</TableHead>
                     <TableHead
                         ><span class="sr-only">Megnyitás</span></TableHead
                     >
@@ -200,19 +194,13 @@ function truncate(value: string | null, max = 80): string {
                     class="cursor-pointer"
                     @click="openContext(context)"
                 >
-                    <TableCell class="whitespace-nowrap text-muted-foreground">
-                        {{ formatDate(context.created_at) }}
+                    <TableCell
+                        class="text-right text-muted-foreground tabular-nums"
+                    >
+                        {{ context.id }}
                     </TableCell>
                     <TableCell>
-                        <Badge v-if="context.task" variant="outline">
-                            Feladat
-                        </Badge>
-                        <Badge v-else variant="secondary">Csevegés</Badge>
-                    </TableCell>
-                    <TableCell class="max-w-xs">
-                        <span class="block truncate">
-                            {{ truncate(context.task?.title ?? context.title) }}
-                        </span>
+                        {{ context.project?.name ?? '—' }}
                     </TableCell>
                     <TableCell>
                         <span
@@ -230,19 +218,16 @@ function truncate(value: string | null, max = 80): string {
                             nincs agent
                         </span>
                     </TableCell>
-                    <TableCell>
-                        {{ context.project?.name ?? '—' }}
+                    <TableCell class="max-w-xs">
+                        <span class="block truncate">
+                            {{ context.task?.title ?? '—' }}
+                        </span>
                     </TableCell>
                     <TableCell class="whitespace-nowrap">
                         {{ context.user?.name ?? '—' }}
                     </TableCell>
-                    <TableCell
-                        class="text-right text-muted-foreground tabular-nums"
-                    >
-                        {{ context.prompt_runs_count }}
-                    </TableCell>
                     <TableCell class="whitespace-nowrap text-muted-foreground">
-                        {{ formatDate(context.prompt_runs_max_created_at) }}
+                        {{ formatDate(context.created_at) }}
                     </TableCell>
                     <TableCell class="text-right">
                         <Link
@@ -262,7 +247,7 @@ function truncate(value: string | null, max = 80): string {
                 </TableRow>
                 <TableEmpty
                     v-if="props.contexts.data.length === 0"
-                    :colspan="9"
+                    :colspan="7"
                 >
                     <template v-if="hasFilters">
                         Nincs a szűrésnek megfelelő kontextus.

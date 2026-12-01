@@ -3,6 +3,7 @@
 use App\Http\Controllers\AgentContextController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AllTasksController;
+use App\Http\Controllers\AnalysisController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\IncomingEmailController;
@@ -37,6 +38,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Global Elasticsearch search over tasks, docs, prompts, messages, mails and comments.
     Route::get('search', [SearchController::class, 'index'])->name('search.index');
     Route::get('search/suggest', [SearchController::class, 'suggest'])->name('search.suggest');
+
+    // Analysis hub: a tiled landing page linking the read-only insight
+    // surfaces (prompt runs, MCP calls, contexts), kept out of settings.
+    Route::get('analysis', AnalysisController::class)->name('analysis.index');
 
     // Application-wide settings (key-value store).
     Route::get('app-settings', [SettingController::class, 'edit'])->name('app-settings.edit');

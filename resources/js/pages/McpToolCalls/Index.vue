@@ -34,6 +34,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useListFilters } from '@/composables/useListFilters';
+import { index as analysisIndex } from '@/routes/analysis';
 import { index, show } from '@/routes/mcp-tool-calls';
 
 type Option = { value: string; label: string };
@@ -85,7 +86,10 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'MCP hívások', href: index().url }],
+        breadcrumbs: [
+            { title: 'Elemzés', href: analysisIndex().url },
+            { title: 'MCP hívások', href: index().url },
+        ],
     },
 });
 
