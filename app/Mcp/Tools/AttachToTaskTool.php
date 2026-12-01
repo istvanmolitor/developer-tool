@@ -10,16 +10,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('attach-to-task')]
 #[Title('Csatolmány feladathoz kötése')]
 #[Description('Egy meglévő csatolmányt egy feladathoz köt, hogy az agent a feladatnál hivatkozhasson rá. A csatolmány azonosítóját a create-attachment vagy a list-attachments adja.')]
-class AttachToTaskTool extends Tool
+class AttachToTaskTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request, AttachmentService $attachments): Response
+    public function run(Request $request, AttachmentService $attachments): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],

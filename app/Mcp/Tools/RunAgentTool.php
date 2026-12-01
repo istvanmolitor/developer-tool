@@ -10,16 +10,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('run-agent')]
 #[Title('Prompt küldése agentnek')]
 #[Description('Sorba állít egy promptot, amelyet a megadott agent a megadott projekten futtat. A futás a háttérben történik; az eredményt a get-prompt-run eszközzel kérdezheted le a visszaadott run_id alapján.')]
-class RunAgentTool extends Tool
+class RunAgentTool extends LoggedTool
 {
     use FormatsTasks;
 
-    public function handle(Request $request, ClaudePromptRunner $runner): Response
+    public function run(Request $request, ClaudePromptRunner $runner): Response
     {
         $validated = $request->validate([
             'agent' => ['required', 'string'],

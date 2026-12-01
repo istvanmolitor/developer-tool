@@ -14,18 +14,17 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get-task')]
 #[Title('Feladat beolvasása')]
 #[Description('Egy feladat teljes kontextusának beolvasása az azonosítója alapján: a feladat adatai, a projekt, a felelős agent (és hogy rád van-e osztva), a teljes hozzászólás-előzmény (ki mit csinált a feladattal), a változásnapló és a csatolt fájlok (abszolút útvonallal). Amikor egy feladaton dolgozol, EZT hívd meg először — ebből minden kiderül, ami a feladathoz tartozik, és hogy mi vonatkozik rád.')]
 #[IsReadOnly]
-class GetTaskTool extends Tool
+class GetTaskTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request, TaskChangeFormatter $changes, TaskRepository $tasks): Response
+    public function run(Request $request, TaskChangeFormatter $changes, TaskRepository $tasks): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],

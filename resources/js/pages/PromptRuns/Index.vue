@@ -56,11 +56,22 @@ type PromptRun = {
     task: { id: number; title: string } | null;
 };
 
-/** A futtatás kimenete, külön kérve a részletek modalhoz. */
+/** Egy MCP tool-hívás, amit a futtatás végzett. */
+type McpCall = {
+    id: number;
+    server: string;
+    tool: string;
+    status: string;
+    duration_ms: number | null;
+    created_at: string | null;
+};
+
+/** A futtatás kimenete és MCP hívásai, külön kérve a részletek modalhoz. */
 type RunAnswer = {
     id: number;
     output: string | null;
     error_output: string | null;
+    mcp_calls: McpCall[];
 };
 
 type Filters = {
@@ -198,6 +209,20 @@ function formatDuration(run: PromptRun): string {
     return seconds < 60
         ? `${seconds} mp`
         : `${Math.floor(seconds / 60)} p ${seconds % 60} mp`;
+}
+
+// Egy MCP tool-hívás hossza ezredmásodpercben.
+function formatMs(value: number | null): string {
+    if (value === null) return '—';
+    if (value < 1000) return `${value} ms`;
+
+    return `${(value / 1000).toFixed(2)} s`;
+}
+
+function mcpStatusVariant(value: string): 'done' | 'destructive' | 'outline' {
+    if (value === 'ok') return 'done';
+    if (value === 'error') return 'destructive';
+    return 'outline';
 }
 
 // A feladathoz tartozó futtatások a feladat saját oldalára mutatnak; a chatek
@@ -482,6 +507,55 @@ function taskUrl(run: PromptRun): string | null {
                             {{ emptyAnswerLabel }}
                         </p>
                     </template>
+                </div>
+            </div>
+
+            <div v-if="answer?.mcp_calls?.length" class="flex flex-col gap-1.5">
+                <h3 class="text-xs font-medium text-muted-foreground">
+                    MCP hívások ({{ answer.mcp_calls.length }})
+                </h3>
+                <div class="overflow-x-auto rounded-md border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow class="hover:bg-transparent">
+                                <TableHead>Szerver</TableHead>
+                                <TableHead>Tool</TableHead>
+                                <TableHead>Státusz</TableHead>
+                                <TableHead class="text-right">Idő</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
+                                v-for="call in answer.mcp_calls"
+                                :key="call.id"
+                            >
+                                <TableCell>
+                                    <Badge variant="outline">
+                                        {{ call.server }}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell class="font-medium whitespace-nowrap">
+                                    {{ call.tool }}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge
+                                        :variant="mcpStatusVariant(call.status)"
+                                    >
+                                        {{
+                                            call.status === 'ok'
+                                                ? 'Sikeres'
+                                                : 'Hibás'
+                                        }}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell
+                                    class="text-right whitespace-nowrap text-muted-foreground tabular-nums"
+                                >
+                                    {{ formatMs(call.duration_ms) }}
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
             </div>
         </DialogContent>

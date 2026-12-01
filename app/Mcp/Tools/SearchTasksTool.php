@@ -15,18 +15,17 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-tasks')]
 #[Title('Keresés a feladatokban')]
 #[Description('Szabadszavas keresés a feladatok címében és leírásában. Akkor használd, ha nem tudod, melyik feladatról van szó — a list-tasks csak szűr, nem keres. A találat azonosítójával a get-task eszköz adja a teljes kontextust.')]
 #[IsReadOnly]
-class SearchTasksTool extends Tool
+class SearchTasksTool extends LoggedTool
 {
     use SearchesIndex;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             ...$this->searchRules(),

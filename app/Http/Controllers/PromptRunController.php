@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\PromptRun;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentRepository;
+use App\Repositories\Contracts\McpToolCallRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\PromptRunRepository;
 use App\Repositories\Contracts\SettingRepository;
@@ -54,6 +55,7 @@ class PromptRunController extends Controller
         private ProjectRepository $projects,
         private PromptRunRepository $promptRuns,
         private SettingRepository $settings,
+        private McpToolCallRepository $mcpToolCalls,
     ) {}
 
     /**
@@ -150,8 +152,10 @@ class PromptRunController extends Controller
     }
 
     /**
-     * The answer of a single run, as JSON for the details modal. The list
-     * leaves the output out of its payload, so the modal asks for it here.
+     * The answer of a single run, as JSON for the details modal, together with
+     * the MCP tool calls it made. The list leaves these out of its payload — the
+     * output can be megabytes long and a run can make many calls — so the modal
+     * asks for them here.
      */
     public function show(PromptRun $promptRun): JsonResponse
     {
@@ -159,6 +163,16 @@ class PromptRunController extends Controller
             'id' => $promptRun->id,
             'output' => $promptRun->output,
             'error_output' => $promptRun->error_output,
+            'mcp_calls' => $this->mcpToolCalls->forPromptRun($promptRun->id)
+                ->map(fn ($call): array => [
+                    'id' => $call->id,
+                    'server' => $call->server,
+                    'tool' => $call->tool,
+                    'status' => $call->status->value,
+                    'duration_ms' => $call->duration_ms,
+                    'created_at' => $call->created_at?->toIso8601String(),
+                ])
+                ->all(),
         ]);
     }
 

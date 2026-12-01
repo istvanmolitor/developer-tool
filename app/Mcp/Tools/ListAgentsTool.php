@@ -9,14 +9,13 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('list-agents')]
 #[Title('Agentek listázása')]
 #[Description('Listázza a hozzárendelhető agenteket (név, azonosító). Az agent nevével rendelhetsz feladatot hozzá a create-task / update-task eszközökben.')]
-class ListAgentsTool extends Tool
+class ListAgentsTool extends LoggedTool
 {
-    public function handle(Request $request, AgentRepository $agents): Response
+    public function run(Request $request, AgentRepository $agents): Response
     {
         $agents = $agents->allOrderedByName(['id', 'name', 'slug', 'description'])
             ->map(fn (Agent $agent): array => [

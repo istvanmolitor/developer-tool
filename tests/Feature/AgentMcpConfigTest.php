@@ -53,7 +53,7 @@ test('every server is opt-in through the agents own tools list', function () {
     }
 });
 
-test('the tasks and messages servers are bound to the run, the others are not', function () {
+test('every server carries the run id for logging; only the run-bound ones carry the binding var', function () {
     $agent = Agent::factory()->create(['tools' => [
         'mcp__tasks__next-task',
         'mcp__messages__send-message',
@@ -63,9 +63,23 @@ test('the tasks and messages servers are bound to the run, the others are not', 
     $run = runFor($agent);
     $servers = (new AgentMcpConfig($agent, $run))->servers();
 
-    expect($servers['tasks']['env'])->toBe(['DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id]);
-    expect($servers['messages']['env'])->toBe(['DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id]);
-    expect($servers['docs'])->not->toHaveKey('env');
+    $id = (string) $run->id;
+
+    // The run-bound servers get both the logging variable and the variable they
+    // read for attribution and search scoping.
+    expect($servers['tasks']['env'])->toBe([
+        'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => $id,
+        'DEVELOPER_TOOL_PROMPT_RUN_ID' => $id,
+    ]);
+    expect($servers['messages']['env'])->toBe([
+        'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => $id,
+        'DEVELOPER_TOOL_PROMPT_RUN_ID' => $id,
+    ]);
+    // A non-run-bound server gets only the logging variable, so its own behaviour
+    // (here, doc search scoping) is unchanged.
+    expect($servers['docs']['env'])->toBe([
+        'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => $id,
+    ]);
 });
 
 test('an agent with no tools list at all gets every server', function () {
@@ -83,7 +97,10 @@ test('an agent a mailbox is assigned to gets the mail server and the reply tool 
     $config = new AgentMcpConfig($agent, $run);
 
     expect(array_keys($config->servers()))->toBe(['mail']);
-    expect($config->servers()['mail']['env'])->toBe(['DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id]);
+    expect($config->servers()['mail']['env'])->toBe([
+        'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => (string) $run->id,
+        'DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id,
+    ]);
     expect($config->sharedTools())->toBe([
         AgentMcpConfig::REPLY_EMAIL_TOOL,
         AgentMcpConfig::SEND_EMAIL_TOOL,

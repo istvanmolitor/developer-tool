@@ -13,16 +13,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('list-tasks')]
 #[Title('Feladatok listázása')]
 #[Description('Egy projekt feladatainak listázása, prioritás és sorrend szerint rendezve. Opcionálisan szűrhető státuszra (draft, todo, in_progress, done, closed) és típusra (pl. bug).')]
-class ListTasksTool extends Tool
+class ListTasksTool extends LoggedTool
 {
     use FormatsTasks;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             'project' => ['required', 'string'],

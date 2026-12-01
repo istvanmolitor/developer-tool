@@ -16,17 +16,16 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use RuntimeException;
 
 #[Name('reply-email')]
 #[Title('Válasz egy levélre')]
 #[Description('Válasz a feldolgozásra kapott levél feladójának, abból a postafiókból, amelybe a levél érkezett. Csatolhatsz hozzá már létező csatolmányokat (attachment_ids) és a postafiók projektjének dokumentumait is (document_paths). Levelenként egyszer használható. A postafiók beállításától függően a válasz azonnal kimegy, vagy piszkozatként jóváhagyásra vár.')]
-class ReplyEmailTool extends Tool
+class ReplyEmailTool extends LoggedTool
 {
     use ResolvesMailAttachments;
 
-    public function handle(
+    public function run(
         Request $request,
         MailboxService $mailboxes,
         IncomingEmailRepository $incomingEmails,

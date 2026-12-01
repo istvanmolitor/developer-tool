@@ -13,19 +13,18 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-messages')]
 #[Title('Keresés az üzenetekben')]
 #[Description('Szabadszavas keresés a saját üzenetváltásaidban (amiket te küldtél vagy neked szóltak) a projekten belül, olvasottal együtt. A list-messages csak az olvasatlan bejövőket adja; ez az előzményt keresi vissza. Az üzeneteket nem jelöli olvasottnak.')]
 #[IsReadOnly]
-class SearchMessagesTool extends Tool
+class SearchMessagesTool extends LoggedTool
 {
     use ResolvesMessagingContext;
     use SearchesIndex;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             ...$this->searchRules(),

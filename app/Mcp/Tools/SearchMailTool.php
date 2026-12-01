@@ -16,14 +16,13 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-mail')]
 #[Title('Keresés a levelezésben')]
 #[Description('Szabadszavas keresés a hozzád rendelt postafiókok levelezésében (tárgy, levélszöveg, feladó/címzett), a beérkezett és az elküldött levelekben egyaránt. Így nézhetsz utána, mit írt vagy kért korábban ugyanaz a feladó, mielőtt válaszolsz.')]
 #[IsReadOnly]
-class SearchMailTool extends Tool
+class SearchMailTool extends LoggedTool
 {
     use SearchesIndex;
 
@@ -32,7 +31,7 @@ class SearchMailTool extends Tool
         private MailboxRepository $mailboxes,
     ) {}
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             ...$this->searchRules(),

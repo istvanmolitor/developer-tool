@@ -10,16 +10,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-task-comments')]
 #[Title('Hozzászólások listázása')]
 #[Description('Egy feladat hozzászólásainak listázása időrendben (legrégebbi elöl), a szerzővel (felhasználó vagy agent) együtt.')]
 #[IsReadOnly]
-class ListTaskCommentsTool extends Tool
+class ListTaskCommentsTool extends LoggedTool
 {
-    public function handle(Request $request, TaskRepository $tasks): Response
+    public function run(Request $request, TaskRepository $tasks): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],

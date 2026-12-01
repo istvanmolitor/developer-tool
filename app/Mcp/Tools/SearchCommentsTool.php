@@ -12,18 +12,17 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-comments')]
 #[Title('Keresés a feladat-hozzászólásokban')]
 #[Description('Szabadszavas keresés a feladatok hozzászólásaiban — ebben áll a munka előzménye: korábbi döntések, eredmények, kérdések. A list-task-comments ezzel szemben csak egy ismert feladat kommentjeit sorolja fel. A találat task_id mezőjével a get-task adja a teljes feladatot.')]
 #[IsReadOnly]
-class SearchCommentsTool extends Tool
+class SearchCommentsTool extends LoggedTool
 {
     use SearchesIndex;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             ...$this->searchRules(),

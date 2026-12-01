@@ -13,18 +13,17 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-prompt-runs')]
 #[Title('Keresés a korábbi futtatásokban')]
 #[Description('Szabadszavas keresés a korábbi agent-futtatások promptjában és kimenetében. Így derül ki, kapott-e már valaki hasonló feladatot és mi lett az eredménye, mielőtt újra kiosztanád. A találat id mezőjével a get-prompt-run adja a teljes kimenetet.')]
 #[IsReadOnly]
-class SearchPromptRunsTool extends Tool
+class SearchPromptRunsTool extends LoggedTool
 {
     use SearchesIndex;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             ...$this->searchRules(),

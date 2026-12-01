@@ -10,16 +10,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('create-project')]
 #[Title('Projekt létrehozása')]
 #[Description('Új projekt létrehozása a projektek könyvtárában. Módok: "existing" (már meglévő, még nem regisztrált mappa, a `directory` paraméterrel), "new" (új üres mappa, a `name` kötelező), "git" (repó klónozása a `git_url`-ből; a név elhagyható, ekkor az URL-ből származik). A "new" és "git" mappa előkészítése háttérben fut.')]
-class CreateProjectTool extends Tool
+class CreateProjectTool extends LoggedTool
 {
     public function __construct(private ProjectService $projects) {}
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $input = $request->all();
         $input = array_merge($input, $this->projects->resolveNameAndPath($input));

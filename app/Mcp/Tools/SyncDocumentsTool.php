@@ -10,16 +10,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('sync-documents')]
 #[Title('Dokumentumok betöltése az adatbázisba')]
 #[Description('Betölti a projekt docs mappájának összes Markdown fájlját — az almappákkal együtt — a dokumentumok táblába (upsert útvonal szerint, a törölt fájlok sorai eltűnnek). A fájlok megírása után hívd, hogy a tartalom kereshető legyen az alkalmazásban.')]
-class SyncDocumentsTool extends Tool
+class SyncDocumentsTool extends LoggedTool
 {
     use FormatsTasks;
 
-    public function handle(Request $request, DocumentService $documents): Response
+    public function run(Request $request, DocumentService $documents): Response
     {
         $validated = $request->validate([
             'project' => ['required', 'string'],

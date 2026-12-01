@@ -8,6 +8,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\IncomingEmailController;
 use App\Http\Controllers\MailAddressController;
 use App\Http\Controllers\MailboxController;
+use App\Http\Controllers\McpToolCallController;
 use App\Http\Controllers\OutgoingEmailController;
 use App\Http\Controllers\ProjectAttachmentController;
 use App\Http\Controllers\ProjectController;
@@ -53,6 +54,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // The run's answer, fetched by the details modal — the list itself never
     // carries the output, which can be megabytes long.
     Route::get('prompt-runs/{promptRun}', [PromptRunController::class, 'show'])->name('prompt-runs.show');
+
+    // Every MCP tool call the agents (and Claude Code) made: filterable,
+    // sortable, paginated. The large result body is fetched per row by the
+    // details modal, not carried in the list.
+    Route::get('mcp-tool-calls', [McpToolCallController::class, 'index'])->name('mcp-tool-calls.index');
+    Route::get('mcp-tool-calls/{mcpToolCall}', [McpToolCallController::class, 'show'])->name('mcp-tool-calls.show');
 
     // Refresh the agents from their definition files on disk.
     Route::post('agents/sync', [AgentController::class, 'sync'])->name('agents.sync');

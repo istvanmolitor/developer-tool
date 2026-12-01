@@ -10,6 +10,7 @@ use App\Repositories\Contracts\DocumentRepository;
 use App\Repositories\Contracts\IncomingEmailRepository;
 use App\Repositories\Contracts\MailAddressRepository;
 use App\Repositories\Contracts\MailboxRepository;
+use App\Repositories\Contracts\McpToolCallRepository;
 use App\Repositories\Contracts\OutgoingEmailRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\PromptRepository;
@@ -25,6 +26,7 @@ use App\Repositories\Eloquent\EloquentDocumentRepository;
 use App\Repositories\Eloquent\EloquentIncomingEmailRepository;
 use App\Repositories\Eloquent\EloquentMailAddressRepository;
 use App\Repositories\Eloquent\EloquentMailboxRepository;
+use App\Repositories\Eloquent\EloquentMcpToolCallRepository;
 use App\Repositories\Eloquent\EloquentOutgoingEmailRepository;
 use App\Repositories\Eloquent\EloquentProjectRepository;
 use App\Repositories\Eloquent\EloquentPromptRepository;
@@ -62,5 +64,6 @@ class RepositoryServiceProvider extends ServiceProvider
         AttachmentRepository::class => EloquentAttachmentRepository::class,
         DocumentRepository::class => EloquentDocumentRepository::class,
         SettingRepository::class => EloquentSettingRepository::class,
+        McpToolCallRepository::class => EloquentMcpToolCallRepository::class,
     ];
 }

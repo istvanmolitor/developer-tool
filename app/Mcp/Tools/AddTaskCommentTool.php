@@ -10,14 +10,13 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('add-task-comment')]
 #[Title('Hozzászólás írása')]
 #[Description('Hozzászólás írása egy feladat alá (pl. haladás, kérdés, eredmény összefoglalása). Agent futás közben a hozzászólás az agent nevén jelenik meg.')]
-class AddTaskCommentTool extends Tool
+class AddTaskCommentTool extends LoggedTool
 {
-    public function handle(Request $request, TaskRepository $tasks): Response
+    public function run(Request $request, TaskRepository $tasks): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],

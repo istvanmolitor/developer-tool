@@ -18,16 +18,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('send-email')]
 #[Title('Új levél küldése')]
 #[Description('Új levél küldése egy postafiókból, amely hozzád van rendelve. Csak a hozzád rendelt postafiókból küldhetsz, más postafiókból nem. Csatolhatsz hozzá már létező csatolmányokat (attachment_ids) és a postafiók projektjének dokumentumait is (document_paths). A postafiók beállításától függően a levél azonnal kimegy, vagy piszkozatként jóváhagyásra vár. Ez nem válasz egy beérkezett levélre — arra a reply-email eszköz való.')]
-class SendEmailTool extends Tool
+class SendEmailTool extends LoggedTool
 {
     use ResolvesMailAttachments;
 
-    public function handle(
+    public function run(
         Request $request,
         MailboxService $mailboxes,
         PromptRunRepository $promptRuns,

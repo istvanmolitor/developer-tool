@@ -9,16 +9,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('detach-from-task')]
 #[Title('Csatolmány leválasztása feladatról')]
 #[Description('Egy csatolmány és egy feladat kapcsolatát bontja. A csatolmány fájlja és sora megmarad, csak a feladathoz kötés szűnik meg.')]
-class DetachFromTaskTool extends Tool
+class DetachFromTaskTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],

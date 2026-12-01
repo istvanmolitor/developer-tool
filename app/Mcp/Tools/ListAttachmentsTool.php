@@ -10,16 +10,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('list-attachments')]
 #[Title('Csatolmányok listázása')]
 #[Description('Egy projekt vagy egy task csatolmányait listázza: azonosító, fájlnév, méret, típus, forrás és a tárolt abszolút útvonal, amelyre hivatkozni lehet. Add meg a project vagy a task_id paramétert (ha a task_id megvan, a projekt nem kell).')]
-class ListAttachmentsTool extends Tool
+class ListAttachmentsTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             'project' => ['nullable', 'string'],

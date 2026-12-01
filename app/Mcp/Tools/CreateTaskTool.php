@@ -17,16 +17,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('create-task')]
 #[Title('Feladat létrehozása')]
 #[Description('Új feladat létrehozása egy projekthez. Csak a cím kötelező; a státusz alapból "todo", a prioritás "medium", a típus "development". Ha a feladathoz csatolmányok tartoznak (pl. a levél mellékletei, amiből a feladat született), add meg az azonosítóikat az attachment_ids mezőben, és rögtön a feladathoz kötődnek.')]
-class CreateTaskTool extends Tool
+class CreateTaskTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request, AttachmentService $attachments, AttachmentRepository $attachmentRepository, TaskService $tasks): Response
+    public function run(Request $request, AttachmentService $attachments, AttachmentRepository $attachmentRepository, TaskService $tasks): Response
     {
         $validated = $request->validate([
             'project' => ['required', 'string'],

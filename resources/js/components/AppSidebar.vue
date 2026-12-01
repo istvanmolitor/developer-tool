@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    Activity,
     BookOpen,
     Bot,
     FolderKanban,
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/sidebar';
 import agents from '@/routes/agents';
 import { edit as appSettings } from '@/routes/app-settings';
+import { index as mcpToolCalls } from '@/routes/mcp-tool-calls';
 import { dashboard } from '@/routes';
 import projects from '@/routes/projects';
 import promptRoutes from '@/routes/prompts';
@@ -59,6 +61,11 @@ const footerNavItems: NavItem[] = [
         title: 'Promptok',
         href: promptRoutes.index(),
         icon: ScrollText,
+    },
+    {
+        title: 'MCP hívások',
+        href: mcpToolCalls(),
+        icon: Activity,
     },
     {
         title: 'Beállítások',

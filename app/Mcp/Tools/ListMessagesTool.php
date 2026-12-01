@@ -11,12 +11,11 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('list-messages')]
 #[Title('Beérkezett üzenetek')]
 #[Description('A neked (az aktuális agentnek) a projektben érkezett üzenetek időrendben, legrégebbi elöl. Alapértelmezetten csak az olvasatlanokat adja vissza, és a visszaadott üzeneteket olvasottnak jelöli.')]
-class ListMessagesTool extends Tool
+class ListMessagesTool extends LoggedTool
 {
     use ResolvesMessagingContext;
 
@@ -27,7 +26,7 @@ class ListMessagesTool extends Tool
 
     public function __construct(private AgentMessageRepository $messages) {}
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             'unread_only' => ['nullable', 'boolean'],

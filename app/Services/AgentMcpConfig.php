@@ -47,9 +47,14 @@ final class AgentMcpConfig
     private const OPT_IN_SERVERS = ['tasks', 'agents', 'messages', 'docs', 'attachments', 'projects'];
 
     /**
-     * The servers that are bound to the run they are started for, and the
-     * environment variable carrying the run's id, so what the agent does through
-     * them is attributed to the run's agent and project.
+     * The servers that read the run's id for their own behaviour — task and
+     * message attribution, and scoping a search to the run's project. They get
+     * the id under the variable they read ({@see MailServer::PROMPT_RUN_ENV}); the
+     * `mail` server is the same kind of run-bound server (see {@see serverEnv()}).
+     *
+     * This is NOT the same as which servers get the id for *logging*: every server
+     * gets that, under {@see McpToolCallLogger::PROMPT_RUN_ENV}, so a call to any
+     * tool is attributed to the run — without changing these servers' behaviour.
      *
      * @var array<string, string>
      */
@@ -87,32 +92,51 @@ final class AgentMcpConfig
 
         foreach (self::OPT_IN_SERVERS as $server) {
             if ($this->usesServer($server)) {
-                $servers[$server] = $this->server($server, $this->runEnv($server));
+                $servers[$server] = $this->server($server, $this->serverEnv($server));
             }
         }
 
         if ($this->hasMailbox()) {
-            $servers['mail'] = $this->server('mail', [MailServer::PROMPT_RUN_ENV => (string) $this->run->id]);
+            $servers['mail'] = $this->server('mail', $this->serverEnv('mail'));
         }
 
         return $servers;
     }
 
     /**
-     * The environment binding the named server to this config's run, for the
-     * servers that are run-bound (see {@see RUN_BOUND_SERVERS}).
+     * The environment a server is started with, or null when there is no run.
+     *
+     * Every server carries the run's id under the logging variable, so every tool
+     * call it serves can be attributed to the run. The run-bound servers (tasks,
+     * messages, mail) additionally carry it under the variable they read for their
+     * own attribution and search scoping — see {@see RUN_BOUND_SERVERS}.
      *
      * @return array<string, string>|null
      */
-    private function runEnv(string $server): ?array
+    private function serverEnv(string $server): ?array
     {
-        $variable = self::RUN_BOUND_SERVERS[$server] ?? null;
-
-        if ($variable === null || $this->run === null) {
+        if ($this->run === null) {
             return null;
         }
 
-        return [$variable => (string) $this->run->id];
+        $id = (string) $this->run->id;
+
+        $env = [McpToolCallLogger::PROMPT_RUN_ENV => $id];
+
+        if ($this->isRunBound($server)) {
+            $env[MailServer::PROMPT_RUN_ENV] = $id;
+        }
+
+        return $env;
+    }
+
+    /**
+     * Whether the server reads the run's id for its own behaviour (attribution,
+     * search scoping): the tasks and messages servers, and the mail server.
+     */
+    private function isRunBound(string $server): bool
+    {
+        return $server === 'mail' || array_key_exists($server, self::RUN_BOUND_SERVERS);
     }
 
     /**

@@ -11,16 +11,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('create-attachment')]
 #[Title('Csatolmány létrehozása fájlból')]
 #[Description('Egy lemezen lévő fájlt csatolmányként elment a projekthez: fizikailag a privát lemezre másolja, és rögzíti az adatbázisba. Visszaadja a csatolmány azonosítóját és a tárolt abszolút útvonalát, amelyre hivatkozni lehet. A taskhoz kötéshez utána használd az attach-to-task eszközt.')]
-class CreateAttachmentTool extends Tool
+class CreateAttachmentTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request, AttachmentService $attachments): Response
+    public function run(Request $request, AttachmentService $attachments): Response
     {
         $validated = $request->validate([
             'project' => ['required', 'string'],

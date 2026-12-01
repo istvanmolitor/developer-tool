@@ -12,18 +12,17 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search-documents')]
 #[Title('Keresés a dokumentumokban')]
 #[Description('Szabadszavas keresés a projektek betöltött dokumentumaiban (specifikációk, tervek, elemzések, dokumentációk): a tartalomban, a címben és az útvonalban. Itt nézz utána, mi született már egy témában, mielőtt újat írnál. A találat path mezője a fájl útvonala a projekt docs mappájában — azt már a fájlrendszerből is elolvashatod.')]
 #[IsReadOnly]
-class SearchDocumentsTool extends Tool
+class SearchDocumentsTool extends LoggedTool
 {
     use SearchesIndex;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             ...$this->searchRules(),

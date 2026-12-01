@@ -344,6 +344,7 @@ test('the details endpoint returns the run output', function () {
             'id' => $run->id,
             'output' => 'Kész a README.',
             'error_output' => 'figyelmeztetés',
+            'mcp_calls' => [],
         ]);
 });
 

@@ -9,16 +9,15 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('delete-attachment')]
 #[Title('Csatolmány törlése')]
 #[Description('Végleg törli a csatolmányt: a fizikai fájlt és az adatbázis-sort is, a feladat- és levél-kötésekkel együtt. Figyelem: a csatolmány-mappából szinkronizált (source=sync) fájlt a következő sync újra létrehozza, ha a forrásfájl megmarad.')]
-class DeleteAttachmentTool extends Tool
+class DeleteAttachmentTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function handle(Request $request): Response
+    public function run(Request $request): Response
     {
         $validated = $request->validate([
             'attachment_id' => ['required', 'integer'],

@@ -149,11 +149,17 @@ test('an agent with a mailbox gives the run the mail mcp server and the reply to
         $agents = json_decode($command[array_search('--agents', $command, true) + 1], true);
 
         return array_keys($mcpConfig['mcpServers']) === ['tasks', 'mail']
-            && $mcpConfig['mcpServers']['tasks']['env'] === ['DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id]
+            && $mcpConfig['mcpServers']['tasks']['env'] === [
+                'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => (string) $run->id,
+                'DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id,
+            ]
             && $mcpConfig['mcpServers']['mail'] === [
                 'command' => 'php',
                 'args' => [base_path('artisan'), 'mcp:start', 'mail'],
-                'env' => ['DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id],
+                'env' => [
+                    'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => (string) $run->id,
+                    'DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id,
+                ],
             ]
             && reset($agents)['tools'] === [
                 'Read',
@@ -205,7 +211,10 @@ test('an agent allowed message tools gets the messages mcp server bound to the r
         return $mcpConfig['mcpServers']['messages'] === [
             'command' => 'php',
             'args' => [base_path('artisan'), 'mcp:start', 'messages'],
-            'env' => ['DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id],
+            'env' => [
+                'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => (string) $run->id,
+                'DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id,
+            ],
         ];
     });
 });

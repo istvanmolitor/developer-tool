@@ -10,14 +10,13 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
-use Laravel\Mcp\Server\Tool;
 
 #[Name('delete-task')]
 #[Title('Feladat törlése')]
 #[Description('Egy feladat végleges törlése az azonosítója alapján.')]
-class DeleteTaskTool extends Tool
+class DeleteTaskTool extends LoggedTool
 {
-    public function handle(Request $request, TaskRepository $tasks, TaskService $taskService): Response
+    public function run(Request $request, TaskRepository $tasks, TaskService $taskService): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],
