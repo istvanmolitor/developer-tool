@@ -43,19 +43,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // surfaces (prompt runs, MCP calls, contexts), kept out of settings.
     Route::get('analysis', AnalysisController::class)->name('analysis.index');
 
-    // Application-wide settings (key-value store).
+    // Application-wide settings (key-value store), presented as tabs. The bare
+    // "/app-settings" lands on the run-control tab; cost limits live on their
+    // own tab, and the prompts below round out the settings section.
     Route::get('app-settings', [SettingController::class, 'edit'])->name('app-settings.edit');
     Route::patch('app-settings', [SettingController::class, 'update'])->name('app-settings.update');
+    Route::get('app-settings/costs', [SettingController::class, 'editCosts'])->name('app-settings.costs.edit');
+    Route::patch('app-settings/costs', [SettingController::class, 'updateCosts'])->name('app-settings.costs.update');
 
-    // The prompts the app sends to its agents: listed and editable. Each one is
-    // looked up by its slug from the code, so they are only edited, never added
-    // or removed here.
+    // The prompts the app sends to its agents: listed and editable, reached as a
+    // tab under the settings. Each one is looked up by its slug from the code,
+    // so they are only edited, never added or removed here.
     Route::resource('prompts', PromptController::class)->only(['index', 'edit', 'update']);
 
-    // Every prompt run: filterable, sortable, paginated, with the control that
-    // clears the ones still waiting. The pause switch lives in the settings.
+    // Every prompt run: filterable, sortable, paginated. The pause switch lives
+    // in the settings.
     Route::get('prompt-runs', [PromptRunController::class, 'index'])->name('prompt-runs.index');
-    Route::delete('prompt-runs/pending', [PromptRunController::class, 'clearPending'])->name('prompt-runs.clear');
     // The run's answer, fetched by the details modal — the list itself never
     // carries the output, which can be megabytes long.
     Route::get('prompt-runs/{promptRun}', [PromptRunController::class, 'show'])->name('prompt-runs.show');

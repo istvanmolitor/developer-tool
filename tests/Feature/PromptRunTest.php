@@ -222,7 +222,6 @@ test('the prompt page lists every run, newest first', function () {
             ->has('runs.data', 2)
             ->where('runs.data.0.id', $finished->id)
             ->where('runs.data.1.id', $pending->id)
-            ->where('pending_count', 1)
             ->where('filters.sort', 'newest')
         );
 });

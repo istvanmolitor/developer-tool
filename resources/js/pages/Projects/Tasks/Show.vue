@@ -3,6 +3,7 @@ import { Head, Link, router } from "@inertiajs/vue3";
 import { ArrowLeft, Pencil, Play, ScrollText, Zap } from "@lucide/vue";
 import AgentAvatar from "@/components/AgentAvatar.vue";
 import Heading from "@/components/Heading.vue";
+import MarkdownMessage from "@/components/MarkdownMessage.vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -186,12 +187,11 @@ function run(): void {
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p
+                        <MarkdownMessage
                             v-if="task.description"
-                            class="text-sm whitespace-pre-wrap text-foreground"
-                        >
-                            {{ task.description }}
-                        </p>
+                            class="text-foreground"
+                            :content="task.description"
+                        />
                         <p v-else class="text-sm text-muted-foreground">
                             Nincs leírás.
                         </p>

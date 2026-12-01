@@ -10,6 +10,7 @@ import {
 } from "@lucide/vue";
 import { computed } from "vue";
 import AgentAvatar from "@/components/AgentAvatar.vue";
+import MarkdownMessage from "@/components/MarkdownMessage.vue";
 import { Badge } from "@/components/ui/badge";
 
 export type PromptRunStatus = "pending" | "running" | "completed" | "failed";
@@ -64,9 +65,13 @@ function formatDate(value: string): string {
         <div class="flex flex-col items-end gap-1">
             <div class="flex max-w-[85%] items-start justify-end gap-2">
                 <div
-                    class="rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-sm wrap-anywhere whitespace-pre-wrap text-primary-foreground"
+                    class="min-w-0 rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-sm wrap-anywhere text-primary-foreground"
                 >
-                    <template v-if="run.prompt">{{ run.prompt }}</template>
+                    <MarkdownMessage
+                        v-if="run.prompt"
+                        :content="run.prompt"
+                        variant="on-primary"
+                    />
                     <span v-else class="italic opacity-80"
                         >(az agent leírása alapján)</span
                     >
@@ -139,10 +144,10 @@ function formatDate(value: string): string {
                             </template>
                         </span>
                     </div>
-                    <pre
+                    <MarkdownMessage
                         v-if="run.output"
-                        class="font-sans wrap-anywhere whitespace-pre-wrap"
-                        >{{ run.output }}</pre>
+                        :content="run.output"
+                    />
                     <pre
                         v-if="run.error_output"
                         class="max-h-60 overflow-auto rounded-md bg-destructive/10 p-2 text-xs wrap-anywhere whitespace-pre-wrap text-destructive"

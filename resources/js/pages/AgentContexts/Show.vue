@@ -3,6 +3,7 @@ import { Head, useHttp } from '@inertiajs/vue3';
 import { Bot, ChevronDown, Loader2, MessageSquare, Wrench } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
+import MarkdownMessage from '@/components/MarkdownMessage.vue';
 import { Badge } from '@/components/ui/badge';
 import {
     Collapsible,
@@ -411,9 +412,9 @@ function formatCost(value: string | null): string {
                         </div>
                         <div
                             v-if="run.output"
-                            class="max-h-[32rem] overflow-auto rounded-lg border p-3 text-sm break-words whitespace-pre-wrap"
+                            class="max-h-[32rem] overflow-auto rounded-lg border p-3"
                         >
-                            {{ run.output }}
+                            <MarkdownMessage :content="run.output" />
                         </div>
                         <p
                             v-else-if="

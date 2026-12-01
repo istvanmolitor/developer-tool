@@ -60,8 +60,7 @@ class PromptRunController extends Controller
 
     /**
      * Show every prompt run — filterable by free text, status, project and
-     * agent, sortable and paginated — together with the global pause switch
-     * and the control that clears the still waiting ones.
+     * agent, sortable and paginated — together with the global pause switch.
      */
     public function index(Request $request): Response
     {
@@ -82,7 +81,6 @@ class PromptRunController extends Controller
             'projects' => $this->projectOptions(),
             'agents' => $this->agentOptions(),
             'sorts' => $this->sortOptions(),
-            'pending_count' => $this->promptRuns->pendingCount(),
             'paused' => $this->settings->flag('pause_prompt_runs'),
         ]);
     }
@@ -174,19 +172,6 @@ class PromptRunController extends Controller
                 ])
                 ->all(),
         ]);
-    }
-
-    /**
-     * Discard every run still waiting in the queue — a clean slate after a
-     * run-away loop flooded it.
-     */
-    public function clearPending(): RedirectResponse
-    {
-        $deleted = $this->promptRuns->deletePending();
-
-        $this->toast("{$deleted} függő prompt törölve.");
-
-        return back();
     }
 
     public function store(StorePromptRunRequest $request, Project $project): RedirectResponse

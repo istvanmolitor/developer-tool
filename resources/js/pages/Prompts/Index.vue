@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Pencil } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
+import SettingsTabs from '@/components/SettingsTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -12,6 +13,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { edit as appSettings } from '@/routes/app-settings';
 import promptRoutes from '@/routes/prompts';
 
 type Prompt = {
@@ -28,7 +30,10 @@ defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Promptok', href: promptRoutes.index().url }],
+        breadcrumbs: [
+            { title: 'Beállítások', href: appSettings().url },
+            { title: 'Promptok', href: promptRoutes.index().url },
+        ],
     },
 });
 
@@ -42,9 +47,17 @@ function formatDate(value: string | null): string {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <Heading
-            title="Promptok"
-            description="Az agenteknek küldött szövegek. A kód a slug alapján kéri ki őket, ezért a promptok csak szerkeszthetők — újat felvenni vagy törölni itt nem lehet."
+            title="Beállítások"
+            description="Az alkalmazás általános beállításai."
         />
+
+        <SettingsTabs />
+
+        <p class="pt-2 text-sm text-muted-foreground">
+            Az agenteknek küldött szövegek. A kód a slug alapján kéri ki őket,
+            ezért a promptok csak szerkeszthetők — újat felvenni vagy törölni itt
+            nem lehet.
+        </p>
 
         <Table>
             <TableHeader>

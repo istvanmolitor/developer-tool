@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { edit as appSettings } from '@/routes/app-settings';
 import promptRoutes from '@/routes/prompts';
 
 type Prompt = {
@@ -23,7 +24,10 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Promptok', href: promptRoutes.index().url }],
+        breadcrumbs: [
+            { title: 'Beállítások', href: appSettings().url },
+            { title: 'Promptok', href: promptRoutes.index().url },
+        ],
     },
 });
 

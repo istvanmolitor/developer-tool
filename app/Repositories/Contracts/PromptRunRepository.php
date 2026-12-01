@@ -30,11 +30,6 @@ interface PromptRunRepository extends Repository
     public function paginateFiltered(array $filters, string $sortColumn, string $sortDirection, int $perPage): LengthAwarePaginator;
 
     /**
-     * Discard every run still waiting in the queue. Returns how many were removed.
-     */
-    public function deletePending(): int;
-
-    /**
      * The runs executing right now, oldest first, with their project and agent
      * loaded — the dashboard's "running" list.
      *

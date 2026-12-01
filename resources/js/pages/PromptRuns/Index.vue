@@ -1,24 +1,22 @@
 <script setup lang="ts">
-import { Head, router, useHttp, usePoll } from '@inertiajs/vue3';
-import { ExternalLink, Info, Loader2, Trash2 } from '@lucide/vue';
+import { Head, useHttp, usePoll } from '@inertiajs/vue3';
+import { ExternalLink, Info, Loader2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import FilterSelect from '@/components/FilterSelect.vue';
 import Heading from '@/components/Heading.vue';
 import ListSearchInput from '@/components/ListSearchInput.vue';
+import MarkdownMessage from '@/components/MarkdownMessage.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import type { Paginator } from '@/components/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
-    DialogClose,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
 import {
     Select,
@@ -39,7 +37,7 @@ import {
 import { useListFilters } from '@/composables/useListFilters';
 import projects from '@/routes/projects';
 import { index as analysisIndex } from '@/routes/analysis';
-import { clear, index, show } from '@/routes/prompt-runs';
+import { index, show } from '@/routes/prompt-runs';
 
 type Option = { value: string; label: string };
 
@@ -90,7 +88,6 @@ const props = defineProps<{
     projects: { id: number; name: string }[];
     agents: { id: number; name: string }[];
     sorts: Option[];
-    pending_count: number;
     paused: boolean;
 }>();
 
@@ -170,10 +167,6 @@ function clearFilters(): void {
     filters.status = null;
     filters.project = null;
     filters.agent = null;
-}
-
-function clearPending(): void {
-    router.delete(clear().url, { preserveScroll: true });
 }
 
 function statusLabel(value: string): string {
@@ -305,39 +298,6 @@ function taskUrl(run: PromptRun): string | null {
             >
                 Szűrők törlése
             </Button>
-
-            <Dialog>
-                <DialogTrigger as-child>
-                    <Button
-                        variant="destructive"
-                        size="sm"
-                        class="sm:ml-auto"
-                        :disabled="props.pending_count === 0"
-                    >
-                        <Trash2 class="size-4" />
-                        Sor kiürítése ({{ props.pending_count }})
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Biztosan kiüríted a sort?</DialogTitle>
-                        <DialogDescription>
-                            Minden sorban álló, még le nem futott prompt
-                            véglegesen törlődik. Ez nem vonható vissza.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter class="gap-2">
-                        <DialogClose as-child>
-                            <Button variant="secondary">Mégse</Button>
-                        </DialogClose>
-                        <DialogClose as-child>
-                            <Button variant="destructive" @click="clearPending">
-                                Sor kiürítése
-                            </Button>
-                        </DialogClose>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </div>
 
         <Table>
@@ -474,9 +434,18 @@ function taskUrl(run: PromptRun): string | null {
                     <h3 class="text-xs font-medium text-muted-foreground">
                         Prompt
                     </h3>
-                    <pre
-                        class="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs break-words whitespace-pre-wrap"
-                        >{{ selected?.prompt }}</pre>
+                    <div
+                        v-if="selected?.prompt"
+                        class="max-h-96 overflow-auto rounded-md bg-muted p-3"
+                    >
+                        <MarkdownMessage :content="selected.prompt" />
+                    </div>
+                    <p
+                        v-else
+                        class="rounded-md bg-muted p-3 text-xs text-muted-foreground italic"
+                    >
+                        Nincs prompt.
+                    </p>
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5">
                     <h3 class="text-xs font-medium text-muted-foreground">
@@ -496,10 +465,12 @@ function taskUrl(run: PromptRun): string | null {
                         {{ answerError }}
                     </p>
                     <template v-else>
-                        <pre
+                        <div
                             v-if="answer?.output"
-                            class="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs break-words whitespace-pre-wrap"
-                            >{{ answer.output }}</pre>
+                            class="max-h-96 overflow-auto rounded-md bg-muted p-3"
+                        >
+                            <MarkdownMessage :content="answer.output" />
+                        </div>
                         <pre
                             v-if="answer?.error_output"
                             class="max-h-60 overflow-auto rounded-md bg-destructive/10 p-3 text-xs break-words whitespace-pre-wrap text-destructive"

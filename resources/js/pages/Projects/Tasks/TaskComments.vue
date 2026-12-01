@@ -2,6 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { Bot, MessageSquare, User } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
+import MarkdownMessage from '@/components/MarkdownMessage.vue';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import projects from '@/routes/projects';
@@ -74,9 +75,10 @@ function authorName(author: TaskComment['author']): string {
                     </span>
                     <span>{{ formatDateTime(comment.created_at) }}</span>
                 </div>
-                <p class="whitespace-pre-wrap text-foreground">
-                    {{ comment.body }}
-                </p>
+                <MarkdownMessage
+                    class="text-foreground"
+                    :content="comment.body"
+                />
             </li>
         </ul>
         <p v-else class="text-sm text-muted-foreground">

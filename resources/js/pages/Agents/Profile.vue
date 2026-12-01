@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Mail, Pencil, Trash2 } from '@lucide/vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import Heading from '@/components/Heading.vue';
+import MarkdownMessage from '@/components/MarkdownMessage.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -223,9 +224,11 @@ async function destroy(): Promise<void> {
                      fills whatever height that leaves and scrolls inside, instead
                      of stretching the card to fit the prompt. -->
                 <CardContent class="flex min-h-80 flex-1 flex-col">
-                    <pre
-                        class="min-h-0 flex-1 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap"
-                        >{{ agent.system_prompt }}</pre>
+                    <div
+                        class="min-h-0 flex-1 overflow-auto rounded-md border bg-muted/40 p-3"
+                    >
+                        <MarkdownMessage :content="agent.system_prompt" />
+                    </div>
                 </CardContent>
             </Card>
         </div>

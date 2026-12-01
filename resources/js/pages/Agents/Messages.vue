@@ -2,6 +2,7 @@
 import { Head, Link } from "@inertiajs/vue3";
 import { Check, CheckCheck, FolderGit2, MessagesSquare } from "@lucide/vue";
 import Heading from "@/components/Heading.vue";
+import MarkdownMessage from "@/components/MarkdownMessage.vue";
 import { Badge } from "@/components/ui/badge";
 import agents from "@/routes/agents";
 import AgentNav from "./AgentNav.vue";
@@ -169,14 +170,14 @@ function formatDateTime(value: string | null): string {
                         :class="message.outgoing ? 'items-end' : 'items-start'"
                     >
                         <div
-                            class="max-w-[85%] rounded-xl px-3 py-2 text-sm whitespace-pre-wrap"
+                            class="max-w-[85%] rounded-xl px-3 py-2"
                             :class="
                                 message.outgoing
                                     ? 'bg-primary text-primary-foreground'
                                     : 'bg-muted'
                             "
                         >
-                            {{ message.body }}
+                            <MarkdownMessage :content="message.body" />
                         </div>
                         <div
                             class="flex items-center gap-1 text-xs text-muted-foreground"

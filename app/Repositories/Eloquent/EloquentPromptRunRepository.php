@@ -60,11 +60,6 @@ class EloquentPromptRunRepository extends EloquentRepository implements PromptRu
         return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
     }
 
-    public function deletePending(): int
-    {
-        return $this->newQuery()->where('status', PromptRunStatus::Pending)->delete();
-    }
-
     public function running(): Collection
     {
         return $this->runsWithStatus(PromptRunStatus::Running)
