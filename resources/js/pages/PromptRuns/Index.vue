@@ -1,23 +1,15 @@
 <script setup lang="ts">
-import { Head, useHttp, usePoll } from '@inertiajs/vue3';
-import { ExternalLink, Info, Loader2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Head, Link, usePoll } from '@inertiajs/vue3';
+import { ExternalLink, Info } from '@lucide/vue';
+import { computed } from 'vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import FilterSelect from '@/components/FilterSelect.vue';
 import Heading from '@/components/Heading.vue';
 import ListSearchInput from '@/components/ListSearchInput.vue';
-import MarkdownMessage from '@/components/MarkdownMessage.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import type { Paginator } from '@/components/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import {
     Select,
     SelectContent,
@@ -55,24 +47,6 @@ type PromptRun = {
     task: { id: number; title: string } | null;
 };
 
-/** Egy MCP tool-hívás, amit a futtatás végzett. */
-type McpCall = {
-    id: number;
-    server: string;
-    tool: string;
-    status: string;
-    duration_ms: number | null;
-    created_at: string | null;
-};
-
-/** A futtatás kimenete és MCP hívásai, külön kérve a részletek modalhoz. */
-type RunAnswer = {
-    id: number;
-    output: string | null;
-    error_output: string | null;
-    mcp_calls: McpCall[];
-};
-
 type Filters = {
     q: string;
     status: string | null;
@@ -106,43 +80,6 @@ usePoll(5000);
 // A rendezés (sort) nem szűrő: mindig érvényes értéke van, ezért a
 // „Szűrők törlése” gomb és az üres állapot nem veszi figyelembe.
 const { filters } = useListFilters<Filters>({ ...props.filters });
-
-const selected = ref<PromptRun | null>(null);
-
-// A válasz (kimenet) nem utazik a listával — megabájtos is lehet —, ezért a
-// modal nyitásakor kérjük le a futtatás saját végpontjáról.
-const answer = ref<RunAnswer | null>(null);
-const answerLoading = ref(false);
-const answerError = ref<string | null>(null);
-
-const answerHttp = useHttp<Record<string, never>, RunAnswer>({});
-
-const emptyAnswerLabel = computed(() => {
-    if (selected.value?.status === 'pending') return 'Még nem futott le.';
-    if (selected.value?.status === 'running') return 'Dolgozik…';
-
-    return 'Nincs kimenet.';
-});
-
-async function openDetails(run: PromptRun): Promise<void> {
-    selected.value = run;
-    answer.value = null;
-    answerError.value = null;
-    answerLoading.value = true;
-
-    try {
-        answer.value = await answerHttp.get(show(run.id).url);
-    } catch {
-        answerError.value = 'A válasz betöltése nem sikerült.';
-    } finally {
-        answerLoading.value = false;
-    }
-}
-
-function closeDetails(): void {
-    answerHttp.cancel();
-    selected.value = null;
-}
 
 const projectOptions = props.projects.map((project) => ({
     value: project.id,
@@ -189,37 +126,6 @@ function formatDate(value: string | null): string {
 
 function formatCost(value: string | null): string {
     return value === null ? '—' : `$${Number(value).toFixed(4)}`;
-}
-
-// A futás hossza másodpercben, ha már elindult és be is fejeződött.
-function formatDuration(run: PromptRun): string {
-    if (run.started_at === null || run.finished_at === null) {
-        return '—';
-    }
-
-    const seconds = Math.round(
-        (new Date(run.finished_at).getTime() -
-            new Date(run.started_at).getTime()) /
-            1000,
-    );
-
-    return seconds < 60
-        ? `${seconds} mp`
-        : `${Math.floor(seconds / 60)} p ${seconds % 60} mp`;
-}
-
-// Egy MCP tool-hívás hossza ezredmásodpercben.
-function formatMs(value: number | null): string {
-    if (value === null) return '—';
-    if (value < 1000) return `${value} ms`;
-
-    return `${(value / 1000).toFixed(2)} s`;
-}
-
-function mcpStatusVariant(value: string): 'done' | 'destructive' | 'outline' {
-    if (value === 'ok') return 'done';
-    if (value === 'error') return 'destructive';
-    return 'outline';
 }
 
 // A feladathoz tartozó futtatások a feladat saját oldalára mutatnak; a chatek
@@ -368,10 +274,13 @@ function taskUrl(run: PromptRun): string | null {
                         <Button
                             variant="ghost"
                             size="icon"
+                            as-child
                             title="Részletek"
-                            @click="openDetails(run)"
                         >
-                            <Info class="size-4" />
+                            <Link :href="show(run.id).url">
+                                <Info class="size-4" />
+                                <span class="sr-only">Részletek</span>
+                            </Link>
                         </Button>
                     </TableCell>
                 </TableRow>
@@ -386,153 +295,4 @@ function taskUrl(run: PromptRun): string | null {
 
         <PaginationBar :paginator="props.runs" noun="prompt" />
     </div>
-
-    <Dialog
-        :open="selected !== null"
-        @update:open="(open) => !open && closeDetails()"
-    >
-        <DialogContent class="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
-            <DialogHeader>
-                <DialogTitle>Prompt futtatás #{{ selected?.id }}</DialogTitle>
-                <DialogDescription>
-                    {{ selected?.agent?.name ?? 'nincs agent' }} ·
-                    {{ selected?.project?.name ?? '—' }} ·
-                    {{ formatDate(selected?.created_at ?? null) }}
-                </DialogDescription>
-            </DialogHeader>
-            <dl
-                v-if="selected"
-                class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4"
-            >
-                <div class="flex flex-col gap-0.5">
-                    <dt class="text-xs text-muted-foreground">Státusz</dt>
-                    <dd>
-                        <Badge :variant="statusVariant(selected.status)">
-                            {{ statusLabel(selected.status) }}
-                        </Badge>
-                    </dd>
-                </div>
-                <div class="flex flex-col gap-0.5">
-                    <dt class="text-xs text-muted-foreground">Futásidő</dt>
-                    <dd class="tabular-nums">{{ formatDuration(selected) }}</dd>
-                </div>
-                <div class="flex flex-col gap-0.5">
-                    <dt class="text-xs text-muted-foreground">Költség</dt>
-                    <dd class="tabular-nums">
-                        {{ formatCost(selected.cost_usd) }}
-                    </dd>
-                </div>
-                <div class="flex flex-col gap-0.5">
-                    <dt class="text-xs text-muted-foreground">Kilépési kód</dt>
-                    <dd class="tabular-nums">
-                        {{ selected.exit_code ?? '—' }}
-                    </dd>
-                </div>
-            </dl>
-            <div class="grid gap-4 md:grid-cols-2">
-                <div class="flex min-w-0 flex-col gap-1.5">
-                    <h3 class="text-xs font-medium text-muted-foreground">
-                        Prompt
-                    </h3>
-                    <div
-                        v-if="selected?.prompt"
-                        class="max-h-96 overflow-auto rounded-md bg-muted p-3"
-                    >
-                        <MarkdownMessage :content="selected.prompt" />
-                    </div>
-                    <p
-                        v-else
-                        class="rounded-md bg-muted p-3 text-xs text-muted-foreground italic"
-                    >
-                        Nincs prompt.
-                    </p>
-                </div>
-                <div class="flex min-w-0 flex-col gap-1.5">
-                    <h3 class="text-xs font-medium text-muted-foreground">
-                        Válasz
-                    </h3>
-                    <p
-                        v-if="answerLoading"
-                        class="flex items-center gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground"
-                    >
-                        <Loader2 class="size-4 animate-spin" />
-                        Válasz betöltése…
-                    </p>
-                    <p
-                        v-else-if="answerError"
-                        class="rounded-md bg-destructive/10 p-3 text-xs text-destructive"
-                    >
-                        {{ answerError }}
-                    </p>
-                    <template v-else>
-                        <div
-                            v-if="answer?.output"
-                            class="max-h-96 overflow-auto rounded-md bg-muted p-3"
-                        >
-                            <MarkdownMessage :content="answer.output" />
-                        </div>
-                        <pre
-                            v-if="answer?.error_output"
-                            class="max-h-60 overflow-auto rounded-md bg-destructive/10 p-3 text-xs break-words whitespace-pre-wrap text-destructive"
-                            >{{ answer.error_output }}</pre>
-                        <p
-                            v-if="!answer?.output && !answer?.error_output"
-                            class="rounded-md bg-muted p-3 text-xs text-muted-foreground italic"
-                        >
-                            {{ emptyAnswerLabel }}
-                        </p>
-                    </template>
-                </div>
-            </div>
-
-            <div v-if="answer?.mcp_calls?.length" class="flex flex-col gap-1.5">
-                <h3 class="text-xs font-medium text-muted-foreground">
-                    MCP hívások ({{ answer.mcp_calls.length }})
-                </h3>
-                <div class="overflow-x-auto rounded-md border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow class="hover:bg-transparent">
-                                <TableHead>Szerver</TableHead>
-                                <TableHead>Tool</TableHead>
-                                <TableHead>Státusz</TableHead>
-                                <TableHead class="text-right">Idő</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <TableRow
-                                v-for="call in answer.mcp_calls"
-                                :key="call.id"
-                            >
-                                <TableCell>
-                                    <Badge variant="outline">
-                                        {{ call.server }}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell class="font-medium whitespace-nowrap">
-                                    {{ call.tool }}
-                                </TableCell>
-                                <TableCell>
-                                    <Badge
-                                        :variant="mcpStatusVariant(call.status)"
-                                    >
-                                        {{
-                                            call.status === 'ok'
-                                                ? 'Sikeres'
-                                                : 'Hibás'
-                                        }}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell
-                                    class="text-right whitespace-nowrap text-muted-foreground tabular-nums"
-                                >
-                                    {{ formatMs(call.duration_ms) }}
-                                </TableCell>
-                            </TableRow>
-                        </TableBody>
-                    </Table>
-                </div>
-            </div>
-        </DialogContent>
-    </Dialog>
 </template>

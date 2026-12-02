@@ -113,7 +113,41 @@ test('the index does not carry the large result body', function () {
         );
 });
 
-test('show returns the arguments, result and error of a single call', function () {
+test('the show page carries the call arguments, result, error and its run', function () {
+    $project = Project::factory()->create(['name' => 'alpha']);
+    $agent = Agent::factory()->create(['name' => 'tester']);
+    $run = runForContext($project, $agent);
+
+    $call = makeCall([
+        'prompt_run_id' => $run->id,
+        'arguments' => ['task_id' => 42],
+        'result' => '{"task":"x"}',
+        'error_message' => 'boom',
+        'status' => 'error',
+    ]);
+
+    $this->actingAs($this->user)
+        ->get(route('mcp-tool-calls.show', $call))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('McpToolCalls/Show')
+            ->where('call.id', $call->id)
+            ->where('call.arguments.task_id', 42)
+            ->where('call.result', '{"task":"x"}')
+            ->where('call.error_message', 'boom')
+            ->where('call.prompt_run.id', $run->id)
+            ->where('call.prompt_run.project.name', 'alpha')
+            ->where('call.prompt_run.agent.name', 'tester')
+        );
+});
+
+test('guests cannot see a call page', function () {
+    $call = makeCall();
+
+    $this->get(route('mcp-tool-calls.show', $call))->assertRedirect(route('login'));
+});
+
+test('details returns the arguments, result and error of a single call as json', function () {
     $call = makeCall([
         'arguments' => ['task_id' => 42],
         'result' => '{"task":"x"}',
@@ -122,7 +156,7 @@ test('show returns the arguments, result and error of a single call', function (
     ]);
 
     $this->actingAs($this->user)
-        ->getJson(route('mcp-tool-calls.show', $call))
+        ->getJson(route('mcp-tool-calls.details', $call))
         ->assertOk()
         ->assertJson([
             'id' => $call->id,

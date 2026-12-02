@@ -6,6 +6,7 @@ use App\Mcp\Servers\DocumentServer;
 use App\Mcp\Servers\MailServer;
 use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\ProjectServer;
+use App\Mcp\Servers\ScheduledTaskServer;
 use App\Mcp\Servers\TaskServer;
 use Laravel\Mcp\Facades\Mcp;
 
@@ -14,6 +15,13 @@ use Laravel\Mcp\Facades\Mcp;
 // Registered for Claude Code in .mcp.json; given to a prompt run — bound to that
 // run — when the agent's tools opt into it (an `mcp__tasks__*` entry).
 Mcp::local('tasks', TaskServer::class);
+
+// Local (stdio) MCP server for managing scheduled tasks (project + agent + prompt
+// on a cron recurrence). Start with:
+//   php artisan mcp:start schedules
+// Registered for Claude Code in .mcp.json; given to a prompt run only when the
+// agent's tools opt into it (an `mcp__schedules__*` entry).
+Mcp::local('schedules', ScheduledTaskServer::class);
 
 // Local (stdio) MCP server that lets an agent answer the e-mail it was handed.
 // Started per prompt run by ClaudePromptRunner with the run's id in its environment.

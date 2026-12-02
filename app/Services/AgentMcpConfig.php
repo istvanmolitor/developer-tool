@@ -44,7 +44,7 @@ final class AgentMcpConfig
      *
      * @var list<string>
      */
-    private const OPT_IN_SERVERS = ['tasks', 'agents', 'messages', 'docs', 'attachments', 'projects'];
+    private const OPT_IN_SERVERS = ['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'projects'];
 
     /**
      * The servers that read the run's id for their own behaviour — task and

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { Activity, ArrowUpRight, MessagesSquare, Terminal } from '@lucide/vue';
+import {
+    Activity,
+    ArrowUpRight,
+    CalendarClock,
+    MessagesSquare,
+    Terminal,
+} from '@lucide/vue';
 import type { LucideIcon } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { Card } from '@/components/ui/card';
@@ -8,6 +14,7 @@ import { index as analysis } from '@/routes/analysis';
 import { index as agentContexts } from '@/routes/agent-contexts';
 import { index as mcpToolCalls } from '@/routes/mcp-tool-calls';
 import { index as promptRuns } from '@/routes/prompt-runs';
+import { index as scheduledTaskRuns } from '@/routes/scheduled-task-runs';
 import type { RouteDefinition } from '@/wayfinder';
 
 type Tile = {
@@ -38,6 +45,13 @@ const tiles: Tile[] = [
             'Az agentek beszélgetési kontextusai: a futások mögötti üzenetváltások és azok előzményei.',
         href: agentContexts(),
         icon: MessagesSquare,
+    },
+    {
+        title: 'Ütemezett futások',
+        description:
+            'Az ütemezett feladatok lefutásai: melyik feladat futott, melyik prompt futást hozta létre, és mikor.',
+        href: scheduledTaskRuns(),
+        icon: CalendarClock,
     },
 ];
 

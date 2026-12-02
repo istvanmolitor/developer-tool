@@ -8,6 +8,7 @@ use App\Mcp\Servers\DocumentServer;
 use App\Mcp\Servers\MailServer;
 use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\ProjectServer;
+use App\Mcp\Servers\ScheduledTaskServer;
 use App\Mcp\Servers\TaskServer;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Tool;
@@ -102,6 +103,11 @@ class AgentToolService
             'label' => 'Feladatok',
             'description' => 'A developer-tool feladatkezelője.',
             'server' => TaskServer::class,
+        ],
+        'schedules' => [
+            'label' => 'Ütemezett feladatok',
+            'description' => 'Ütemezett feladatok (projekt + agent + prompt cron szerint) kezelése.',
+            'server' => ScheduledTaskServer::class,
         ],
         'agents' => [
             'label' => 'Agentek',

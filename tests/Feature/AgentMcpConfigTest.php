@@ -86,7 +86,7 @@ test('an agent with no tools list at all gets every server', function () {
     $agent = Agent::factory()->create(['tools' => null]);
 
     expect(array_keys((new AgentMcpConfig($agent, runFor($agent)))->servers()))
-        ->toBe(['tasks', 'agents', 'messages', 'docs', 'attachments', 'projects']);
+        ->toBe(['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'projects']);
 });
 
 test('an agent a mailbox is assigned to gets the mail server and the reply tool whatever its tools list', function () {

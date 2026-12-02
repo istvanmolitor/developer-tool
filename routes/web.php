@@ -16,6 +16,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\PromptRunController;
 use App\Http\Controllers\ScheduledTaskController;
+use App\Http\Controllers\ScheduledTaskRunController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\TaskAttachmentController;
@@ -69,6 +70,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // details modal, not carried in the list.
     Route::get('mcp-tool-calls', [McpToolCallController::class, 'index'])->name('mcp-tool-calls.index');
     Route::get('mcp-tool-calls/{mcpToolCall}', [McpToolCallController::class, 'show'])->name('mcp-tool-calls.show');
+    // The call's large fields (arguments, result, error) as JSON for inline,
+    // on-demand expansion — e.g. the context timeline's collapsible calls.
+    Route::get('mcp-tool-calls/{mcpToolCall}/details', [McpToolCallController::class, 'details'])->name('mcp-tool-calls.details');
+
+    // Every scheduled-task firing: which task fired, the prompt run it queued and
+    // when. A read-only log, newest first, paginated.
+    Route::get('scheduled-task-runs', [ScheduledTaskRunController::class, 'index'])->name('scheduled-task-runs.index');
 
     // Refresh the agents from their definition files on disk.
     Route::post('agents/sync', [AgentController::class, 'sync'])->name('agents.sync');

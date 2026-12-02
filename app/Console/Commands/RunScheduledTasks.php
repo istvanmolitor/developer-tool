@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\ScheduledTask;
 use App\Repositories\Contracts\ScheduledTaskRepository;
+use App\Repositories\Contracts\ScheduledTaskRunRepository;
 use App\Services\ClaudePromptRunner;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -17,8 +18,11 @@ class RunScheduledTasks extends Command
 
     protected $description = 'Az esedékes ütemezett feladatok promptjának besorolása futtatásra.';
 
-    public function handle(ScheduledTaskRepository $scheduledTasks, ClaudePromptRunner $runner): int
-    {
+    public function handle(
+        ScheduledTaskRepository $scheduledTasks,
+        ScheduledTaskRunRepository $scheduledTaskRuns,
+        ClaudePromptRunner $runner,
+    ): int {
         $timezone = config('developer-tool.scheduled_tasks_timezone');
         $now = now($timezone);
 
@@ -31,11 +35,18 @@ class RunScheduledTasks extends Command
                     continue;
                 }
 
-                $runner->queueAgent($task->project, $task->agent, $task->prompt);
+                $run = $runner->queueAgent($task->project, $task->agent, $task->prompt);
 
                 // Mark the occurrence consumed only after it was queued, so a mid-loop
                 // failure never marks an unfired task as run.
                 $scheduledTasks->update($task, ['last_run_at' => now()]);
+
+                // Log the firing: which task, which prompt run, when. Written after
+                // last_run_at so a log failure cannot cause the occurrence to re-fire.
+                $scheduledTaskRuns->create([
+                    'scheduled_task_id' => $task->id,
+                    'prompt_run_id' => $run->id,
+                ]);
 
                 $this->info("{$task->name}: besorolva.");
                 $fired++;

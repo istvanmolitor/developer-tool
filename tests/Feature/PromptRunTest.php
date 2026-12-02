@@ -330,27 +330,28 @@ test('a run started from a task carries its task, a chat does not', function () 
         );
 });
 
-test('the details endpoint returns the run output', function () {
+test('the run page shows the run output', function () {
     $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create([
         'output' => 'Kész a README.',
         'error_output' => 'figyelmeztetés',
     ]);
 
     $this->actingAs(User::factory()->create())
-        ->getJson(route('prompt-runs.show', $run))
+        ->get(route('prompt-runs.show', $run))
         ->assertOk()
-        ->assertExactJson([
-            'id' => $run->id,
-            'output' => 'Kész a README.',
-            'error_output' => 'figyelmeztetés',
-            'mcp_calls' => [],
-        ]);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('PromptRuns/Show')
+            ->where('run.id', $run->id)
+            ->where('run.output', 'Kész a README.')
+            ->where('run.error_output', 'figyelmeztetés')
+            ->has('mcpCalls', 0)
+        );
 });
 
-test('guests cannot read a run output', function () {
+test('guests cannot read a run page', function () {
     $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create();
 
-    $this->getJson(route('prompt-runs.show', $run))->assertUnauthorized();
+    $this->get(route('prompt-runs.show', $run))->assertRedirect(route('login'));
 });
 
 test('a pending run nothing has picked up is flagged stale', function () {

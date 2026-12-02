@@ -5,6 +5,7 @@ use App\Models\Agent;
 use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\ScheduledTask;
+use App\Models\ScheduledTaskRun;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 
@@ -57,6 +58,46 @@ test('a scheduled task does not fire twice for the same occurrence', function ()
     $this->artisan('scheduled-tasks:run')->assertSuccessful();
 
     expect(PromptRun::count())->toBe(1);
+});
+
+test('firing a scheduled task writes a run log linking the task and the prompt run', function () {
+    Queue::fake();
+    Carbon::setTestNow(Carbon::create(2026, 12, 2, 6, 5, 0, 'Europe/Budapest'));
+
+    $task = dueScheduledTask();
+
+    $this->artisan('scheduled-tasks:run')->assertSuccessful();
+
+    $run = PromptRun::sole();
+    $log = ScheduledTaskRun::sole();
+
+    expect($log->scheduled_task_id)->toBe($task->id)
+        ->and($log->prompt_run_id)->toBe($run->id)
+        ->and($log->created_at)->not->toBeNull();
+});
+
+test('the run log gets one row per occurrence, not per tick', function () {
+    Queue::fake();
+    Carbon::setTestNow(Carbon::create(2026, 12, 2, 6, 5, 0, 'Europe/Budapest'));
+
+    dueScheduledTask();
+
+    $this->artisan('scheduled-tasks:run')->assertSuccessful();
+    $this->artisan('scheduled-tasks:run')->assertSuccessful();
+
+    expect(ScheduledTaskRun::count())->toBe(1);
+});
+
+test('deleting a scheduled task removes its run log', function () {
+    $task = ScheduledTask::factory()->create();
+    ScheduledTaskRun::create([
+        'scheduled_task_id' => $task->id,
+        'prompt_run_id' => PromptRun::factory()->create()->id,
+    ]);
+
+    $task->delete();
+
+    expect(ScheduledTaskRun::count())->toBe(0);
 });
 
 test('a scheduled task still fires when the scheduler is a few minutes late', function () {

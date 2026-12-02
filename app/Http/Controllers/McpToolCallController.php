@@ -78,10 +78,53 @@ class McpToolCallController extends Controller
     }
 
     /**
-     * The large fields of a single call — arguments, result and error — as JSON
-     * for the details modal. The list leaves them out of its payload.
+     * A single call's own page: its arguments, result and error, plus the run it
+     * was made in (and that run's agent and project). The list leaves the large
+     * fields out of its payload — they live here.
      */
-    public function show(McpToolCall $mcpToolCall): JsonResponse
+    public function show(McpToolCall $mcpToolCall): Response
+    {
+        $mcpToolCall->load([
+            'promptRun:id,agent_context_id',
+            'promptRun.project:id,name',
+            'promptRun.agent:id,name,avatar_path,updated_at',
+        ]);
+
+        return Inertia::render('McpToolCalls/Show', [
+            'call' => [
+                'id' => $mcpToolCall->id,
+                'server' => $mcpToolCall->server,
+                'tool' => $mcpToolCall->tool,
+                'status' => $mcpToolCall->status->value,
+                'status_label' => $mcpToolCall->status->label(),
+                'duration_ms' => $mcpToolCall->duration_ms,
+                'created_at' => $mcpToolCall->created_at,
+                'arguments' => $mcpToolCall->arguments,
+                'result' => $mcpToolCall->result,
+                'error_message' => $mcpToolCall->error_message,
+                'prompt_run' => $mcpToolCall->promptRun === null ? null : [
+                    'id' => $mcpToolCall->promptRun->id,
+                    'agent_context_id' => $mcpToolCall->promptRun->agent_context_id,
+                    'project' => $mcpToolCall->promptRun->project === null ? null : [
+                        'id' => $mcpToolCall->promptRun->project->id,
+                        'name' => $mcpToolCall->promptRun->project->name,
+                    ],
+                    'agent' => $mcpToolCall->promptRun->agent === null ? null : [
+                        'id' => $mcpToolCall->promptRun->agent->id,
+                        'name' => $mcpToolCall->promptRun->agent->name,
+                        'avatar_url' => $mcpToolCall->promptRun->agent->avatar_url,
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * The large fields of a single call — arguments, result and error — as JSON,
+     * for an inline, on-demand expansion (e.g. the context timeline). The list and
+     * the show page carry only what they display up front.
+     */
+    public function details(McpToolCall $mcpToolCall): JsonResponse
     {
         return response()->json([
             'id' => $mcpToolCall->id,

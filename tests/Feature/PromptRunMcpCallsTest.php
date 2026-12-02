@@ -4,6 +4,7 @@ use App\Models\AgentContext;
 use App\Models\McpToolCall;
 use App\Models\PromptRun;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -11,7 +12,11 @@ beforeEach(function () {
     $this->run = PromptRun::factory()->create(['agent_context_id' => $context->id]);
 });
 
-test('the run details include the mcp tool calls the run made, oldest first', function () {
+test('guests are redirected from a run page', function () {
+    $this->get(route('prompt-runs.show', $this->run))->assertRedirect(route('login'));
+});
+
+test('the run page lists the mcp tool calls the run made, oldest first', function () {
     McpToolCall::create([
         'prompt_run_id' => $this->run->id,
         'server' => 'tasks',
@@ -39,19 +44,26 @@ test('the run details include the mcp tool calls the run made, oldest first', fu
     ]);
 
     $this->actingAs($this->user)
-        ->getJson(route('prompt-runs.show', $this->run))
+        ->get(route('prompt-runs.show', $this->run))
         ->assertOk()
-        ->assertJsonCount(2, 'mcp_calls')
-        ->assertJsonPath('mcp_calls.0.tool', 'get-task')
-        ->assertJsonPath('mcp_calls.0.server', 'tasks')
-        ->assertJsonPath('mcp_calls.0.status', 'ok')
-        ->assertJsonPath('mcp_calls.1.tool', 'send-message')
-        ->assertJsonPath('mcp_calls.1.status', 'error');
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('PromptRuns/Show')
+            ->where('run.id', $this->run->id)
+            ->has('mcpCalls', 2)
+            ->where('mcpCalls.0.tool', 'get-task')
+            ->where('mcpCalls.0.server', 'tasks')
+            ->where('mcpCalls.0.status', 'ok')
+            ->where('mcpCalls.1.tool', 'send-message')
+            ->where('mcpCalls.1.status', 'error')
+        );
 });
 
-test('a run with no mcp calls returns an empty list', function () {
+test('a run page with no mcp calls shows an empty list', function () {
     $this->actingAs($this->user)
-        ->getJson(route('prompt-runs.show', $this->run))
+        ->get(route('prompt-runs.show', $this->run))
         ->assertOk()
-        ->assertJsonCount(0, 'mcp_calls');
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('PromptRuns/Show')
+            ->has('mcpCalls', 0)
+        );
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, useHttp, usePoll } from '@inertiajs/vue3';
-import { Info, Loader2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Head, Link, usePoll } from '@inertiajs/vue3';
+import { Info } from '@lucide/vue';
+import { computed } from 'vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import FilterSelect from '@/components/FilterSelect.vue';
 import Heading from '@/components/Heading.vue';
@@ -10,13 +10,6 @@ import PaginationBar from '@/components/PaginationBar.vue';
 import type { Paginator } from '@/components/PaginationBar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import {
     Select,
     SelectContent,
@@ -53,14 +46,6 @@ type McpToolCall = {
         agent: { id: number; name: string; avatar_url: string | null } | null;
         project: { id: number; name: string } | null;
     } | null;
-};
-
-/** A hívás nagy mezői, külön kérve a részletek modalhoz. */
-type CallDetails = {
-    id: number;
-    arguments: Record<string, unknown> | null;
-    result: string | null;
-    error_message: string | null;
 };
 
 type Filters = {
@@ -135,46 +120,6 @@ function clearFilters(): void {
     filters.status = null;
     filters.project = null;
     filters.agent = null;
-}
-
-const selected = ref<McpToolCall | null>(null);
-
-// A hívás argumentumai és eredménye nem utaznak a listával — nagyok lehetnek —,
-// ezért a modal nyitásakor kérjük le a hívás saját végpontjáról.
-const details = ref<CallDetails | null>(null);
-const detailsLoading = ref(false);
-const detailsError = ref<string | null>(null);
-
-const detailsHttp = useHttp<Record<string, never>, CallDetails>({});
-
-const prettyArguments = computed(() => {
-    const args = details.value?.arguments;
-
-    if (args === null || args === undefined || Object.keys(args).length === 0) {
-        return null;
-    }
-
-    return JSON.stringify(args, null, 2);
-});
-
-async function openDetails(call: McpToolCall): Promise<void> {
-    selected.value = call;
-    details.value = null;
-    detailsError.value = null;
-    detailsLoading.value = true;
-
-    try {
-        details.value = await detailsHttp.get(show(call.id).url);
-    } catch {
-        detailsError.value = 'A részletek betöltése nem sikerült.';
-    } finally {
-        detailsLoading.value = false;
-    }
-}
-
-function closeDetails(): void {
-    detailsHttp.cancel();
-    selected.value = null;
 }
 
 function statusLabel(value: string): string {
@@ -328,10 +273,13 @@ function formatDuration(value: number | null): string {
                         <Button
                             variant="ghost"
                             size="icon"
+                            as-child
                             title="Részletek"
-                            @click="openDetails(call)"
                         >
-                            <Info class="size-4" />
+                            <Link :href="show(call.id).url">
+                                <Info class="size-4" />
+                                <span class="sr-only">Részletek</span>
+                            </Link>
                         </Button>
                     </TableCell>
                 </TableRow>
@@ -348,73 +296,4 @@ function formatDuration(value: number | null): string {
 
         <PaginationBar :paginator="props.calls" noun="hívás" />
     </div>
-
-    <Dialog
-        :open="selected !== null"
-        @update:open="(open) => !open && closeDetails()"
-    >
-        <DialogContent class="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
-            <DialogHeader>
-                <DialogTitle>
-                    {{ selected?.server }} · {{ selected?.tool }}
-                </DialogTitle>
-                <DialogDescription>
-                    {{ selected?.prompt_run?.agent?.name ?? 'nincs agent' }} ·
-                    {{ selected?.prompt_run?.project?.name ?? '—' }} ·
-                    {{ formatDate(selected?.created_at ?? null) }} ·
-                    {{ formatDuration(selected?.duration_ms ?? null) }}
-                </DialogDescription>
-            </DialogHeader>
-
-            <p
-                v-if="detailsLoading"
-                class="flex items-center gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground"
-            >
-                <Loader2 class="size-4 animate-spin" />
-                Részletek betöltése…
-            </p>
-            <p
-                v-else-if="detailsError"
-                class="rounded-md bg-destructive/10 p-3 text-xs text-destructive"
-            >
-                {{ detailsError }}
-            </p>
-            <div v-else class="grid gap-4 md:grid-cols-2">
-                <div class="flex min-w-0 flex-col gap-1.5">
-                    <h3 class="text-xs font-medium text-muted-foreground">
-                        Argumentumok
-                    </h3>
-                    <pre
-                        v-if="prettyArguments"
-                        class="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs break-words whitespace-pre-wrap"
-                        >{{ prettyArguments }}</pre>
-                    <p
-                        v-else
-                        class="rounded-md bg-muted p-3 text-xs text-muted-foreground italic"
-                    >
-                        Nincs argumentum.
-                    </p>
-                </div>
-                <div class="flex min-w-0 flex-col gap-1.5">
-                    <h3 class="text-xs font-medium text-muted-foreground">
-                        Eredmény
-                    </h3>
-                    <pre
-                        v-if="details?.result"
-                        class="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs break-words whitespace-pre-wrap"
-                        >{{ details.result }}</pre>
-                    <pre
-                        v-if="details?.error_message"
-                        class="max-h-60 overflow-auto rounded-md bg-destructive/10 p-3 text-xs break-words whitespace-pre-wrap text-destructive"
-                        >{{ details.error_message }}</pre>
-                    <p
-                        v-if="!details?.result && !details?.error_message"
-                        class="rounded-md bg-muted p-3 text-xs text-muted-foreground italic"
-                    >
-                        Nincs eredmény.
-                    </p>
-                </div>
-            </div>
-        </DialogContent>
-    </Dialog>
 </template>

@@ -14,7 +14,6 @@ use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\PromptRunRepository;
 use App\Repositories\Contracts\SettingRepository;
 use App\Services\ClaudePromptRunner;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -150,25 +149,55 @@ class PromptRunController extends Controller
     }
 
     /**
-     * The answer of a single run, as JSON for the details modal, together with
-     * the MCP tool calls it made. The list leaves these out of its payload — the
-     * output can be megabytes long and a run can make many calls — so the modal
-     * asks for them here.
+     * A single run's own page: its details and full answer, together with the MCP
+     * tool calls it made. The list leaves these out of its payload — the output
+     * can be megabytes long and a run can make many calls — so they live here.
      */
-    public function show(PromptRun $promptRun): JsonResponse
+    public function show(PromptRun $promptRun): Response
     {
-        return response()->json([
-            'id' => $promptRun->id,
-            'output' => $promptRun->output,
-            'error_output' => $promptRun->error_output,
-            'mcp_calls' => $this->mcpToolCalls->forPromptRun($promptRun->id)
+        $promptRun->load([
+            'project:id,name',
+            'agent:id,name,avatar_path,updated_at',
+            'task:id,title',
+        ]);
+
+        return Inertia::render('PromptRuns/Show', [
+            'run' => [
+                'id' => $promptRun->id,
+                'agent_context_id' => $promptRun->agent_context_id,
+                'status' => $promptRun->status->value,
+                'status_label' => $promptRun->status->label(),
+                'exit_code' => $promptRun->exit_code,
+                'cost_usd' => $promptRun->cost_usd,
+                'prompt' => $promptRun->prompt,
+                'output' => $promptRun->output,
+                'error_output' => $promptRun->error_output,
+                'started_at' => $promptRun->started_at,
+                'finished_at' => $promptRun->finished_at,
+                'created_at' => $promptRun->created_at,
+                'project' => $promptRun->project === null ? null : [
+                    'id' => $promptRun->project->id,
+                    'name' => $promptRun->project->name,
+                ],
+                'agent' => $promptRun->agent === null ? null : [
+                    'id' => $promptRun->agent->id,
+                    'name' => $promptRun->agent->name,
+                    'avatar_url' => $promptRun->agent->avatar_url,
+                ],
+                'task' => $promptRun->task === null ? null : [
+                    'id' => $promptRun->task->id,
+                    'title' => $promptRun->task->title,
+                ],
+            ],
+            'mcpCalls' => $this->mcpToolCalls->forPromptRun($promptRun->id)
                 ->map(fn ($call): array => [
                     'id' => $call->id,
                     'server' => $call->server,
                     'tool' => $call->tool,
                     'status' => $call->status->value,
+                    'status_label' => $call->status->label(),
                     'duration_ms' => $call->duration_ms,
-                    'created_at' => $call->created_at?->toIso8601String(),
+                    'created_at' => $call->created_at,
                 ])
                 ->all(),
         ]);

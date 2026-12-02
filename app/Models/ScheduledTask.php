@@ -6,6 +6,7 @@ use Database\Factories\ScheduledTaskFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -63,5 +64,15 @@ class ScheduledTask extends Model
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class);
+    }
+
+    /**
+     * The log of this task's firings — each the prompt run it queued, and when.
+     *
+     * @return HasMany<ScheduledTaskRun, $this>
+     */
+    public function runs(): HasMany
+    {
+        return $this->hasMany(ScheduledTaskRun::class);
     }
 }

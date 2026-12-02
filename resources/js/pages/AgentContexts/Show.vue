@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { Head, useHttp } from '@inertiajs/vue3';
-import { Bot, ChevronDown, Loader2, MessageSquare, Wrench } from '@lucide/vue';
+import { Head, Link, useHttp } from '@inertiajs/vue3';
+import {
+    Bot,
+    ChevronDown,
+    Info,
+    Loader2,
+    MessageSquare,
+    Wrench,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import MarkdownMessage from '@/components/MarkdownMessage.vue';
@@ -12,7 +19,8 @@ import {
 } from '@/components/ui/collapsible';
 import { index as analysisIndex } from '@/routes/analysis';
 import { index } from '@/routes/agent-contexts';
-import { show as mcpShow } from '@/routes/mcp-tool-calls';
+import { details as mcpDetails } from '@/routes/mcp-tool-calls';
+import { show as promptRunShow } from '@/routes/prompt-runs';
 
 type McpCall = {
     id: number;
@@ -97,7 +105,7 @@ async function loadCall(call: McpCall, open: boolean): Promise<void> {
 
     try {
         callDetails.value[call.id] = await detailsHttp.get(
-            mcpShow(call.id).url,
+            mcpDetails(call.id).url,
         );
     } catch {
         callError.value[call.id] = 'A részletek betöltése nem sikerült.';
@@ -241,11 +249,21 @@ function formatCost(value: string | null): string {
                                     >#{{ runIndex + 1 }}</span
                                 ></span
                             >
-                            <span
-                                class="text-xs whitespace-nowrap text-muted-foreground"
-                            >
-                                {{ formatDate(run.created_at) }}
-                            </span>
+                            <div class="flex items-center gap-3">
+                                <span
+                                    class="text-xs whitespace-nowrap text-muted-foreground"
+                                >
+                                    {{ formatDate(run.created_at) }}
+                                </span>
+                                <Link
+                                    :href="promptRunShow(run.id).url"
+                                    class="inline-flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline"
+                                    title="A futtatás részletei"
+                                >
+                                    <Info class="size-3.5" />
+                                    Részletek
+                                </Link>
+                            </div>
                         </div>
                         <div
                             class="rounded-lg border bg-muted/40 p-3 text-sm break-words whitespace-pre-wrap"
