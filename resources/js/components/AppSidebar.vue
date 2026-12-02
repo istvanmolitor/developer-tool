@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import {
     BookOpen,
     Bot,
+    CalendarClock,
     ChartColumn,
     FolderKanban,
     LayoutGrid,
@@ -27,6 +28,7 @@ import { index as analysis } from '@/routes/analysis';
 import { edit as appSettings } from '@/routes/app-settings';
 import { dashboard } from '@/routes';
 import projects from '@/routes/projects';
+import scheduledTasks from '@/routes/scheduled-tasks';
 import tasks from '@/routes/tasks';
 import documents from '@/routes/projects/documents';
 import type { NavItem } from '@/types';
@@ -46,6 +48,11 @@ const mainNavItems: NavItem[] = [
         title: 'Feladatok',
         href: tasks.index(),
         icon: ListTodo,
+    },
+    {
+        title: 'Ütemezett feladatok',
+        href: scheduledTasks.index(),
+        icon: CalendarClock,
     },
     {
         title: 'Agentek',

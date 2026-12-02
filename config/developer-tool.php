@@ -85,6 +85,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Scheduled Tasks Timezone
+    |--------------------------------------------------------------------------
+    |
+    | The timezone each scheduled task's cron expression is evaluated against
+    | when `scheduled-tasks:run` decides which tasks are due. The occurrence
+    | timestamps (last_run_at) are stored in UTC.
+    |
+    */
+
+    'scheduled_tasks_timezone' => env('DEVELOPER_TOOL_SCHEDULED_TASKS_TIMEZONE', 'Europe/Budapest'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Claude CLI
     |--------------------------------------------------------------------------
     |

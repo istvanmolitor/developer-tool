@@ -15,6 +15,7 @@ use App\Repositories\Contracts\OutgoingEmailRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\PromptRepository;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Repositories\Contracts\ScheduledTaskRepository;
 use App\Repositories\Contracts\SettingRepository;
 use App\Repositories\Contracts\TaskChangeRepository;
 use App\Repositories\Contracts\TaskRepository;
@@ -31,6 +32,7 @@ use App\Repositories\Eloquent\EloquentOutgoingEmailRepository;
 use App\Repositories\Eloquent\EloquentProjectRepository;
 use App\Repositories\Eloquent\EloquentPromptRepository;
 use App\Repositories\Eloquent\EloquentPromptRunRepository;
+use App\Repositories\Eloquent\EloquentScheduledTaskRepository;
 use App\Repositories\Eloquent\EloquentSettingRepository;
 use App\Repositories\Eloquent\EloquentTaskChangeRepository;
 use App\Repositories\Eloquent\EloquentTaskRepository;
@@ -55,6 +57,7 @@ class RepositoryServiceProvider extends ServiceProvider
         AgentRepository::class => EloquentAgentRepository::class,
         PromptRunRepository::class => EloquentPromptRunRepository::class,
         PromptRepository::class => EloquentPromptRepository::class,
+        ScheduledTaskRepository::class => EloquentScheduledTaskRepository::class,
         AgentContextRepository::class => EloquentAgentContextRepository::class,
         AgentMessageRepository::class => EloquentAgentMessageRepository::class,
         MailboxRepository::class => EloquentMailboxRepository::class,

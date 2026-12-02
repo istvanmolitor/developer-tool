@@ -15,6 +15,7 @@ use App\Http\Controllers\ProjectAttachmentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\PromptRunController;
+use App\Http\Controllers\ScheduledTaskController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\TaskAttachmentController;
@@ -77,6 +78,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('agents/{agent}/tasks', [AgentController::class, 'tasks'])->name('agents.tasks');
     Route::get('agents/{agent}/messages', [AgentController::class, 'messages'])->name('agents.messages');
     Route::resource('agents', AgentController::class);
+
+    Route::resource('scheduled-tasks', ScheduledTaskController::class)->except(['show']);
 
     Route::resource('mailboxes', MailboxController::class);
     // The mailbox's incoming and outgoing mail, each on its own page.

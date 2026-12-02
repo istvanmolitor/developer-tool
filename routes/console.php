@@ -13,3 +13,8 @@ Schedule::command('mailboxes:fetch')
     ->dailyAt(config('developer-tool.mailbox_fetch_time'))
     ->timezone(config('developer-tool.mailbox_fetch_timezone'))
     ->withoutOverlapping();
+
+// Every minute, queue the prompt of every scheduled task whose next occurrence is due.
+Schedule::command('scheduled-tasks:run')
+    ->everyMinute()
+    ->withoutOverlapping();
