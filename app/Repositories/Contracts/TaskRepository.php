@@ -33,6 +33,15 @@ interface TaskRepository extends Repository
     public function findWithDetails(int|string $id): ?Task;
 
     /**
+     * Lightweight task lookup within one project for the task-picker modal:
+     * a free-text title match, one task optionally excluded, newest first,
+     * capped at $limit. Only id/title/status are hydrated.
+     *
+     * @return Collection<int, Task>
+     */
+    public function searchWithinProject(Project $project, string $term, ?int $excludeId, int $limit): Collection;
+
+    /**
      * How many tasks exist in total, and how many are in progress — the
      * dashboard's task stat box.
      *

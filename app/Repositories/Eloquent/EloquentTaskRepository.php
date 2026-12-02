@@ -47,9 +47,22 @@ class EloquentTaskRepository extends EloquentRepository implements TaskRepositor
                 'taskChanges.agent:id,name,avatar_path,updated_at',
                 'attachments.project',
                 'attachments.tasks:id',
+                'outgoingLinks.target:id,title,status,project_id',
+                'incomingLinks.source:id,title,status,project_id',
             ])
             ->whereKey($id)
             ->first();
+    }
+
+    public function searchWithinProject(Project $project, string $term, ?int $excludeId, int $limit): Collection
+    {
+        return $this->newQuery()
+            ->where('project_id', $project->id)
+            ->when($excludeId !== null, fn ($query) => $query->whereKeyNot($excludeId))
+            ->when($term !== '', fn ($query) => $query->where('title', 'like', '%'.$term.'%'))
+            ->orderByDesc('updated_at')
+            ->limit($limit)
+            ->get(['id', 'title', 'status']);
     }
 
     public function dashboardCounts(): array

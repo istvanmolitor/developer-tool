@@ -6,11 +6,13 @@ use App\Mcp\Tools\AddTaskCommentTool;
 use App\Mcp\Tools\CreateTaskTool;
 use App\Mcp\Tools\DeleteTaskTool;
 use App\Mcp\Tools\GetTaskTool;
+use App\Mcp\Tools\LinkTasksTool;
 use App\Mcp\Tools\ListTaskCommentsTool;
 use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\NextTaskTool;
 use App\Mcp\Tools\SearchCommentsTool;
 use App\Mcp\Tools\SearchTasksTool;
+use App\Mcp\Tools\UnlinkTasksTool;
 use App\Mcp\Tools\UpdateTaskTool;
 use App\Models\AgentContext;
 use App\Repositories\Contracts\PromptRunRepository;
@@ -41,6 +43,15 @@ use Laravel\Mcp\Server\Tool;
     4. Ha nem tudod, melyik feladatról van szó, keress: a `search-tasks` a
        feladatok címében és leírásában, a `search-comments` a hozzászólásokban
        keres szabad szöveggel. A találat azonosítójával utána `get-task`.
+
+    A feladatok közé Jira-szerű kapcsolatok állíthatók be a `link-tasks`
+    eszközzel (forrás → típus → cél), törölni a `unlink-tasks` eszközzel lehet.
+    Típusok: blocks (a forrás blokkolja a célt), depends_on (a forrás függ a
+    céltól), relates (laza kapcsolat), duplicates, clones, causes. A blocks és a
+    depends_on funkcionális: a blokkolt feladat automatikus indítása VÁR, amíg a
+    blokkoló feladat kész (done/closed) nem lesz — és a blokkoló befejezésekor a
+    feloldott feladat magától elindul. Egy feladat kapcsolatait és azt, hogy épp
+    blokkolt-e, a `get-task` „links", „blocked" és „blockers" mezői mutatják.
 
     Egy feladat opcionálisan agenthez rendelhető. A `create-task` és
     `update-task` `agent` paraméterének az agent nevét (vagy azonosítóját) add
@@ -75,6 +86,8 @@ class TaskServer extends Server
         AddTaskCommentTool::class,
         SearchTasksTool::class,
         SearchCommentsTool::class,
+        LinkTasksTool::class,
+        UnlinkTasksTool::class,
     ];
 
     /**

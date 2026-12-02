@@ -19,6 +19,7 @@ use App\Repositories\Contracts\ScheduledTaskRepository;
 use App\Repositories\Contracts\ScheduledTaskRunRepository;
 use App\Repositories\Contracts\SettingRepository;
 use App\Repositories\Contracts\TaskChangeRepository;
+use App\Repositories\Contracts\TaskLinkRepository;
 use App\Repositories\Contracts\TaskRepository;
 use App\Repositories\Eloquent\EloquentAgentContextRepository;
 use App\Repositories\Eloquent\EloquentAgentMessageRepository;
@@ -37,6 +38,7 @@ use App\Repositories\Eloquent\EloquentScheduledTaskRepository;
 use App\Repositories\Eloquent\EloquentScheduledTaskRunRepository;
 use App\Repositories\Eloquent\EloquentSettingRepository;
 use App\Repositories\Eloquent\EloquentTaskChangeRepository;
+use App\Repositories\Eloquent\EloquentTaskLinkRepository;
 use App\Repositories\Eloquent\EloquentTaskRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -56,6 +58,7 @@ class RepositoryServiceProvider extends ServiceProvider
         ProjectRepository::class => EloquentProjectRepository::class,
         TaskRepository::class => EloquentTaskRepository::class,
         TaskChangeRepository::class => EloquentTaskChangeRepository::class,
+        TaskLinkRepository::class => EloquentTaskLinkRepository::class,
         AgentRepository::class => EloquentAgentRepository::class,
         PromptRunRepository::class => EloquentPromptRunRepository::class,
         PromptRepository::class => EloquentPromptRepository::class,

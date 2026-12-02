@@ -37,6 +37,7 @@ class TaskService
         private TaskPromptBuilder $prompts,
         private TaskRepository $tasks,
         private SettingRepository $settings,
+        private TaskLinkService $links,
     ) {}
 
     /**
@@ -107,6 +108,14 @@ class TaskService
         // ezért nem indít újra futást — így nincs önhurok.
         $this->autoRun($task, triggered: $task->wasChanged('agent_id') || $task->wasChanged('auto_run'));
 
+        // Ha a feladat most fejeződött be (kész vagy lezárt), a rá VÁRÓ feladatok
+        // feloldódhatnak: amelyik automatikus indítású és már nincs más nyitott
+        // blokkolója, azt most átadjuk az agentjének. Ezek MÁS feladatok, tehát
+        // ez valódi átadás, nem önhurok.
+        if ($task->wasChanged('status') && in_array($task->status, [TaskStatus::Done, TaskStatus::Closed], true)) {
+            $this->runNewlyUnblocked($task);
+        }
+
         return $task;
     }
 
@@ -156,7 +165,27 @@ class TaskService
             return;
         }
 
+        // Függőségi kapu: ha a feladatot még befejezetlen feladat blokkolja
+        // (`blocks`/`depends_on`), nem indul el — a blokkoló befejezésekor a
+        // runNewlyUnblocked() veszi majd fel újra.
+        if ($this->links->isBlocked($task)) {
+            return;
+        }
+
         $this->run($task);
+    }
+
+    /**
+     * A megadott (épp befejezett) feladatra váró feladatok automatikus indítása,
+     * ha már egyik blokkolójuk sincs nyitva. Minden jelölt az autoRun() kapuin
+     * megy át (auto_run, futtatható státusz, agent, függőségi kapu), ezért csak a
+     * ténylegesen feloldott, indítható feladatok indulnak el.
+     */
+    private function runNewlyUnblocked(Task $finished): void
+    {
+        foreach ($this->links->tasksWaitingOn($finished) as $waiting) {
+            $this->autoRun($waiting, triggered: true);
+        }
     }
 
     /**

@@ -5,9 +5,12 @@ namespace App\Mcp\Tools;
 use App\Mcp\Concerns\FormatsAttachments;
 use App\Mcp\Servers\TaskServer;
 use App\Models\Attachment;
+use App\Models\Task;
 use App\Models\TaskComment;
+use App\Models\TaskLink;
 use App\Repositories\Contracts\TaskRepository;
 use App\Services\TaskChangeFormatter;
+use App\Services\TaskLinkService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -24,7 +27,7 @@ class GetTaskTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function run(Request $request, TaskChangeFormatter $changes, TaskRepository $tasks): Response
+    public function run(Request $request, TaskChangeFormatter $changes, TaskRepository $tasks, TaskLinkService $links): Response
     {
         $validated = $request->validate([
             'task_id' => ['required', 'integer'],
@@ -40,6 +43,16 @@ class GetTaskTool extends LoggedTool
         // the task is assigned to it ("mi vonatkozik rám") or it is reading
         // someone else's task for context.
         $currentAgentId = TaskServer::currentAgentId();
+
+        // Links from this task's perspective (outward and inward), plus the
+        // dependency gate: which still-unfinished tasks hold back its run.
+        $linkRows = $task->outgoingLinks
+            ->merge($task->incomingLinks)
+            ->map(fn (TaskLink $link): array => $this->taskLinkToArray($link, $task))
+            ->values()
+            ->all();
+
+        $blockers = $links->unfinishedBlockersOf($task);
 
         return Response::json([
             'task' => $this->taskToArray($task) + [
@@ -59,6 +72,18 @@ class GetTaskTool extends LoggedTool
             'changes' => $changes->format($task->taskChanges),
             'attachments' => $task->attachments
                 ->map(fn (Attachment $attachment): array => $this->attachmentToArray($attachment))
+                ->all(),
+            'links' => $linkRows,
+            // A futás függőségi kapuja: ha blocked=true, a feladat automatikus
+            // indítása VÁR, amíg a blockers listában szereplő, még befejezetlen
+            // feladatok el nem készülnek (done/closed).
+            'blocked' => $blockers->isNotEmpty(),
+            'blockers' => $blockers
+                ->map(fn (Task $blocker): array => [
+                    'id' => $blocker->id,
+                    'title' => $blocker->title,
+                    'status' => $blocker->status->value,
+                ])
                 ->all(),
         ]);
     }

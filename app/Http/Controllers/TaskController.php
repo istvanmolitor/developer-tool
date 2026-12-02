@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SearchType;
+use App\Enums\TaskLinkType;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
@@ -12,11 +13,15 @@ use App\Models\Attachment;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskComment;
+use App\Models\TaskLink;
 use App\Repositories\Contracts\AgentRepository;
+use App\Repositories\Contracts\TaskRepository;
 use App\Services\Search\SearchCriteria;
 use App\Services\Search\SearchService;
 use App\Services\TaskChangeFormatter;
+use App\Services\TaskLinkService;
 use App\Services\TaskService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -68,6 +73,30 @@ class TaskController extends Controller
         ]);
     }
 
+    /**
+     * JSON task search within the project for the task-picker modal: a free-text
+     * title match, capped and optionally excluding one task (e.g. the current
+     * one, so a task can't be linked to itself). Scales past a plain dropdown.
+     */
+    public function picker(Request $request, Project $project, TaskRepository $taskRepository): JsonResponse
+    {
+        $tasks = $taskRepository->searchWithinProject(
+            $project,
+            trim($request->string('q')->toString()),
+            $request->integer('exclude') ?: null,
+            20,
+        );
+
+        return response()->json([
+            'tasks' => $tasks->map(fn (Task $task): array => [
+                'id' => $task->id,
+                'title' => $task->title,
+                'status' => $task->status->value,
+                'status_label' => $task->status->label(),
+            ])->all(),
+        ]);
+    }
+
     public function create(Project $project): Response
     {
         return Inertia::render('Projects/Tasks/Create', [
@@ -88,8 +117,15 @@ class TaskController extends Controller
         return redirect()->route('projects.tasks.index', $project);
     }
 
-    public function show(Project $project, Task $task, TaskChangeFormatter $formatter): Response
+    public function show(Project $project, Task $task, TaskChangeFormatter $formatter, TaskLinkService $links): Response
     {
+        $task->load([
+            'outgoingLinks.target:id,title,status',
+            'incomingLinks.source:id,title,status',
+        ]);
+
+        $blockers = $links->unfinishedBlockersOf($task);
+
         return Inertia::render('Projects/Tasks/Show', [
             'project' => $project,
             'task' => $task
@@ -121,7 +157,45 @@ class TaskController extends Controller
                     'source' => $attachment->source,
                     'created_at' => $attachment->created_at?->toIso8601String(),
                 ]),
+            'links' => [
+                'outgoing' => $task->outgoingLinks
+                    ->map(fn (TaskLink $link): array => $this->linkToArray($link, $link->type->outwardLabel(), $link->target))
+                    ->values(),
+                'incoming' => $task->incomingLinks
+                    ->map(fn (TaskLink $link): array => $this->linkToArray($link, $link->type->inwardLabel(), $link->source))
+                    ->values(),
+                'blocked' => $blockers->isNotEmpty(),
+                'blocker_ids' => $blockers->pluck('id')->values(),
+            ],
+            'link_types' => array_map(
+                fn (TaskLinkType $type): array => [
+                    'value' => $type->value,
+                    'label' => $type->outwardLabel(),
+                ],
+                TaskLinkType::cases(),
+            ),
         ]);
+    }
+
+    /**
+     * Shape one link for the task detail page from the current task's side: the
+     * relation wording and the task on the other end (with a status label).
+     *
+     * @return array{link_id: int, type: string, relation: string, task: array{id: int, title: string, status: string, status_label: string}|null}
+     */
+    private function linkToArray(TaskLink $link, string $relation, ?Task $other): array
+    {
+        return [
+            'link_id' => $link->id,
+            'type' => $link->type->value,
+            'relation' => $relation,
+            'task' => $other === null ? null : [
+                'id' => $other->id,
+                'title' => $other->title,
+                'status' => $other->status->value,
+                'status_label' => $other->status->label(),
+            ],
+        ];
     }
 
     /**

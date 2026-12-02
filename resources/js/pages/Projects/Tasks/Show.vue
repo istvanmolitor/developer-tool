@@ -22,6 +22,8 @@ import TaskAttachments from "./TaskAttachments.vue";
 import type { TaskAttachment } from "./TaskAttachments.vue";
 import TaskComments from "./TaskComments.vue";
 import type { TaskComment } from "./TaskComments.vue";
+import TaskLinks from "./TaskLinks.vue";
+import type { TaskLinks as TaskLinksData } from "./TaskLinks.vue";
 
 type Project = { id: number; name: string; path: string };
 
@@ -53,6 +55,8 @@ const props = defineProps<{
     history: TaskChangeEntry[];
     comments: TaskComment[];
     attachments: TaskAttachment[];
+    links: TaskLinksData;
+    link_types: { value: string; label: string }[];
 }>();
 
 defineOptions({
@@ -265,6 +269,16 @@ function run(): void {
                         </div>
                     </CardContent>
                 </Card>
+
+                <section class="flex flex-col gap-3">
+                    <h2 class="text-lg font-semibold">Kapcsolatok</h2>
+                    <TaskLinks
+                        :links="links"
+                        :link-types="link_types"
+                        :project-name="project.name"
+                        :task-id="task.id"
+                    />
+                </section>
 
                 <section class="flex flex-col gap-3">
                     <h2 class="text-lg font-semibold">Csatolmányok</h2>

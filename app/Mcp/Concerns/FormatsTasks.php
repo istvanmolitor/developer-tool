@@ -5,6 +5,7 @@ namespace App\Mcp\Concerns;
 use App\Models\Agent;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskLink;
 use App\Repositories\Contracts\AgentRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use Illuminate\Support\Arr;
@@ -50,6 +51,33 @@ trait FormatsTasks
             'position' => $task->position,
             'created_at' => $task->created_at?->toIso8601String(),
             'updated_at' => $task->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Shape a single link from the perspective of the given task: which way it
+     * points, how it reads ("ez a feladat <relation> a másikat"), and the task
+     * on the other end. The link's source/target relations should be loaded.
+     *
+     * @return array<string, mixed>
+     */
+    protected function taskLinkToArray(TaskLink $link, Task $from): array
+    {
+        $outgoing = $link->source_task_id === $from->id;
+        // The far end of the link: a required FK, so always present.
+        $other = $outgoing ? $link->target : $link->source;
+
+        return [
+            'link_id' => $link->id,
+            'direction' => $outgoing ? 'outgoing' : 'incoming',
+            'type' => $link->type->value,
+            // Reads as: "<ez a feladat> <relation> <a másik feladatot>".
+            'relation' => $outgoing ? $link->type->outwardLabel() : $link->type->inwardLabel(),
+            'task' => [
+                'id' => $other->id,
+                'title' => $other->title,
+                'status' => $other->status->value,
+            ],
         ];
     }
 }

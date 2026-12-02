@@ -44,6 +44,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, AgentContext> $agentContexts
  * @property-read Collection<int, TaskChange> $taskChanges
  * @property-read Collection<int, TaskComment> $comments
+ * @property-read Collection<int, TaskLink> $outgoingLinks
+ * @property-read Collection<int, TaskLink> $incomingLinks
  */
 #[ObservedBy(TaskObserver::class)]
 class Task extends Model implements Searchable
@@ -181,6 +183,28 @@ class Task extends Model implements Searchable
     public function attachments(): BelongsToMany
     {
         return $this->belongsToMany(Attachment::class)->withTimestamps();
+    }
+
+    /**
+     * Links where this task is the source (the outward view: this task
+     * blocks / depends on / relates to the target).
+     *
+     * @return HasMany<TaskLink, $this>
+     */
+    public function outgoingLinks(): HasMany
+    {
+        return $this->hasMany(TaskLink::class, 'source_task_id');
+    }
+
+    /**
+     * Links where this task is the target (the inward view: another task
+     * blocks / depends on / relates to this one).
+     *
+     * @return HasMany<TaskLink, $this>
+     */
+    public function incomingLinks(): HasMany
+    {
+        return $this->hasMany(TaskLink::class, 'target_task_id');
     }
 
     public static function searchType(): SearchType

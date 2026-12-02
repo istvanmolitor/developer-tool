@@ -23,6 +23,7 @@ use App\Http\Controllers\TaskAttachmentController;
 use App\Http\Controllers\TaskChangeController;
 use App\Http\Controllers\TaskCommentController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TaskLinkController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -162,6 +163,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Change log of the project's tasks (status, priority, type, assignee, due date).
     Route::get('projects/{project}/task-changes', [TaskChangeController::class, 'index'])
         ->name('projects.task-changes.index');
+    // JSON task search for the task-picker modal. Declared before the resource
+    // so `tasks/picker` isn't swallowed by the `tasks/{task}` show route.
+    Route::get('projects/{project}/tasks/picker', [TaskController::class, 'picker'])
+        ->name('projects.tasks.picker');
     Route::resource('projects.tasks', TaskController::class)->scoped();
     // Hand the task to its assigned agent as a prompt run on the task's project.
     Route::post('projects/{project}/tasks/{task}/run', [TaskController::class, 'run'])
@@ -170,6 +175,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('projects/{project}/tasks/{task}/comments', [TaskCommentController::class, 'store'])
         ->scopeBindings()
         ->name('projects.tasks.comments.store');
+
+    // Jira-style links between the project's tasks (depends on, blocks, …).
+    Route::post('projects/{project}/tasks/{task}/links', [TaskLinkController::class, 'store'])
+        ->scopeBindings()
+        ->name('projects.tasks.links.store');
+    // {link} isn't a child relation of the task (a task is a link's source OR
+    // target), so this route resolves {link} on its own; the controller checks
+    // that both the task belongs to the project and the link touches the task.
+    Route::delete('projects/{project}/tasks/{task}/links/{link}', [TaskLinkController::class, 'destroy'])
+        ->name('projects.tasks.links.destroy');
 
     // Files attached to a task, so an agent can reference them.
     Route::post('projects/{project}/tasks/{task}/attachments', [TaskAttachmentController::class, 'store'])
