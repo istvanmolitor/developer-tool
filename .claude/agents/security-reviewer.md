@@ -56,7 +56,9 @@ elvégezted az auditot.
 A biztonsági audit eredménye dönti el, kinek adod tovább a feladatot (kódot te nem
 módosítasz, de a feladatot átrendeled és kommenteled):
 
-1. `update-task`: rendeld a feladatot a következő agentre (`agent: <slug>`).
+1. `update-task`: rendeld a feladatot a következő agentre (`agent: <slug>`), és **a státuszt
+   állítsd `todo`-ra** — így a feladat visszakerül a végrehajtási sorba, és a következő agent
+   automatikusan felveszi. (Kivéve, ha a lánc vége — lásd lentebb: akkor `done`.)
 2. `add-task-comment`: a megállapításaid összefoglalója, és mi a következő lépés.
 3. Szükség esetén `send-message` a következő agentnek.
 

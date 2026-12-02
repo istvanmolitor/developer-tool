@@ -5,6 +5,7 @@ import {
     CalendarClock,
     ChevronRight,
     FolderKanban,
+    ListOrdered,
     ListTodo,
     Pencil,
     Play,
@@ -182,10 +183,18 @@ function formatDate(value: string | null): string {
     <Head title="Feladatok" />
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
-        <Heading
-            title="Feladatok"
-            description="Az összes projekt feladata egy helyen."
-        />
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <Heading
+                title="Feladatok"
+                description="Az összes projekt feladata egy helyen."
+            />
+            <Button as-child variant="outline" size="sm">
+                <Link :href="taskRoutes.queue().url">
+                    <ListOrdered class="size-4" />
+                    Végrehajtási sorrend
+                </Link>
+            </Button>
+        </div>
 
         <div class="flex flex-wrap items-center gap-2">
             <ListSearchInput
@@ -358,15 +367,15 @@ function formatDate(value: string | null): string {
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
                         <Button
-                            v-if="!isCompleted(task.status)"
+                            v-if="!task.auto_run && task.status !== 'closed'"
                             variant="ghost"
                             size="sm"
                             class="text-primary hover:text-primary"
                             :disabled="!task.agent"
                             :title="
                                 task.agent
-                                    ? `Elindítás: ${task.agent.name} megkapja a feladatot`
-                                    : 'Rendelj hozzá egy agentet az elindításhoz'
+                                    ? `Végrehajtási sorba teszi — ${task.agent.name} kapja meg`
+                                    : 'Rendelj hozzá egy agentet a sorba tételhez'
                             "
                             @click="run(task)"
                         >

@@ -7,6 +7,7 @@ use App\Enums\TaskLinkType;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
+use App\Exceptions\TaskHandoffException;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Models\Attachment;
@@ -199,24 +200,27 @@ class TaskController extends Controller
     }
 
     /**
-     * Hand the task to its assigned agent as a prompt run on the task's project,
-     * so the agent can carry the work out. The task's details become the prompt.
+     * Put the task into the execution queue: set it to todo and mark it for
+     * automatic running, then let the serial processor pick it up when the
+     * system is free and the task reaches the top. (No direct, queue-bypassing
+     * run — everything goes through the processor.)
      */
     public function run(Project $project, Task $task): RedirectResponse
     {
+        $task->setRelation('project', $project);
+
+        $this->tasks->update($task, [
+            'status' => TaskStatus::Todo,
+            'auto_run' => true,
+        ]);
+
         $task->loadMissing('agent');
 
         if ($task->agent === null) {
-            $this->toast('A feladathoz nincs agent rendelve, így nem indítható el.', 'warning');
-
-            return back();
+            $this->toast('A feladat a végrehajtási sorba került, de agent nélkül nem indul el — rendelj hozzá egyet.', 'warning');
+        } else {
+            $this->toast("A(z) „{$task->title}” feladat a végrehajtási sorba került.");
         }
-
-        $task->setRelation('project', $project);
-
-        $this->tasks->run($task, request()->user());
-
-        $this->toast("Feladat elindítva: {$task->agent->name} megkapta a(z) „{$task->title}” feladatot.");
 
         return back();
     }
@@ -235,7 +239,14 @@ class TaskController extends Controller
 
     public function update(UpdateTaskRequest $request, Project $project, Task $task): RedirectResponse
     {
-        $this->tasks->update($task, $request->validated());
+        try {
+            $this->tasks->update($task, $request->validated());
+        } catch (TaskHandoffException $exception) {
+            // Setting an auto_run task to "done" needs a different approver agent.
+            $this->toast($exception->getMessage(), 'warning');
+
+            return back();
+        }
 
         $this->toast('Feladat frissítve.');
 

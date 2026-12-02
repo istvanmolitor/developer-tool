@@ -321,15 +321,15 @@ function formatDate(value: string | null): string {
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
                         <Button
-                            v-if="!isCompleted(task.status)"
+                            v-if="!task.auto_run && task.status !== 'closed'"
                             variant="ghost"
                             size="sm"
                             class="text-primary hover:text-primary"
                             :disabled="!task.agent"
                             :title="
                                 task.agent
-                                    ? `Elindítás: ${task.agent.name} megkapja a feladatot`
-                                    : 'Rendelj hozzá egy agentet az elindításhoz'
+                                    ? `Végrehajtási sorba teszi — ${task.agent.name} kapja meg`
+                                    : 'Rendelj hozzá egy agentet a sorba tételhez'
                             "
                             @click="run(task)"
                         >

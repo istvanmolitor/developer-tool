@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
+use App\Exceptions\TaskHandoffException;
 use App\Mcp\Concerns\FormatsTasks;
 use App\Repositories\Contracts\TaskRepository;
 use App\Services\TaskService;
@@ -18,7 +19,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('update-task')]
 #[Title('Feladat módosítása')]
-#[Description('Egy meglévő feladat módosítása az azonosítója alapján. Csak a megadott mezők változnak. Státusz állításához (pl. "done") és egy másik agentnek átadáshoz (az "agent" mezővel) is ezt használd. A "closed" (Lezárt) státuszt csak a projektvezető állítsa be.')]
+#[Description('Egy meglévő feladat módosítása az azonosítója alapján. Csak a megadott mezők változnak. Státusz állításához (pl. "done") és egy másik agentnek átadáshoz (az "agent" mezővel) is ezt használd. FONTOS: ha "done" (Kész) státuszba teszed, EGYÚTTAL add át egy másik, jóváhagyó agentnek az "agent" mezőben — nem lehet önmagad. A "closed" (Lezárt) státuszt csak a projektvezető állítsa be.')]
 class UpdateTaskTool extends LoggedTool
 {
     use FormatsTasks;
@@ -63,7 +64,11 @@ class UpdateTaskTool extends LoggedTool
             }
         }
 
-        $task = $taskService->update($task, $attributes);
+        try {
+            $task = $taskService->update($task, $attributes);
+        } catch (TaskHandoffException $exception) {
+            return Response::error($exception->getMessage());
+        }
 
         return Response::json([
             'message' => 'Feladat frissítve.',

@@ -5,6 +5,7 @@ namespace App\Repositories\Contracts;
 use App\Models\Agent;
 use App\Models\Project;
 use App\Models\Task;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -40,6 +41,41 @@ interface TaskRepository extends Repository
      * @return Collection<int, Task>
      */
     public function searchWithinProject(Project $project, string $term, ?int $excludeId, int $limit): Collection;
+
+    /**
+     * The execution queue: auto_run todo/done tasks that are not held and not
+     * blocked, across all projects, in priority order (then oldest first) —
+     * paginated for the task queue view.
+     *
+     * @return LengthAwarePaginator<int, Task>
+     */
+    public function executionQueue(int $perPage): LengthAwarePaginator;
+
+    /**
+     * The next task the serial processor should run: the highest-priority
+     * execution-queue task that also has an assigned agent (so it can run),
+     * with its project and agent loaded. Null when nothing is runnable.
+     */
+    public function nextInQueue(): ?Task;
+
+    /**
+     * Whether any task is currently held (actively being worked) — the serial
+     * processor's "the system is busy" check.
+     */
+    public function hasHeldTask(): bool;
+
+    /**
+     * Release every task that is held but has no pending/running run behind it
+     * (a hold that outlived its run — a missed onRunFinished). Returns how many
+     * were freed. Self-healing so the queue never stalls on a leaked hold.
+     */
+    public function releaseStaleHolds(): int;
+
+    /**
+     * The task the system is currently working on (held by an agent), with its
+     * agent and project loaded — for display. Null when the system is idle.
+     */
+    public function heldTask(): ?Task;
 
     /**
      * How many tasks exist in total, and how many are in progress — the

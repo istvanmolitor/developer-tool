@@ -8,6 +8,7 @@ use App\Enums\TaskType;
 use App\Mcp\Concerns\FormatsAttachments;
 use App\Models\Attachment;
 use App\Repositories\Contracts\AttachmentRepository;
+use App\Repositories\Contracts\TaskRepository;
 use App\Services\AttachmentService;
 use App\Services\TaskService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -25,10 +26,11 @@ class CreateTaskTool extends LoggedTool
 {
     use FormatsAttachments;
 
-    public function run(Request $request, AttachmentService $attachments, AttachmentRepository $attachmentRepository, TaskService $tasks): Response
+    public function run(Request $request, AttachmentService $attachments, AttachmentRepository $attachmentRepository, TaskService $tasks, TaskRepository $taskRepository): Response
     {
         $validated = $request->validate([
-            'project' => ['required', 'string'],
+            'project' => ['required_without:parent_task_id', 'string'],
+            'parent_task_id' => ['nullable', 'integer'],
             'title' => ['required', 'string', 'max:255'],
             'type' => ['nullable', new Enum(TaskType::class)],
             'agent' => ['nullable', 'string'],
@@ -41,10 +43,25 @@ class CreateTaskTool extends LoggedTool
             'attachment_ids.*' => ['integer'],
         ]);
 
-        $project = $this->resolveProject($validated['project']);
+        // Subtask: a szülő feladat alá bontva. A gyerek a szülő projektjéhez
+        // tartozik, örökli a szülő auto_run értékét, és egy `blocks` link jön
+        // létre (a gyerek blokkolja a szülőt).
+        $parent = null;
 
-        if ($project === null) {
-            return Response::error("Nincs „{$validated['project']}” nevű projekt. Használd a list-projects eszközt a nevekhez.");
+        if (! empty($validated['parent_task_id'])) {
+            $parent = $taskRepository->find($validated['parent_task_id']);
+
+            if ($parent === null) {
+                return Response::error("Nincs {$validated['parent_task_id']} azonosítójú szülő feladat.");
+            }
+
+            $project = $parent->project;
+        } else {
+            $project = $this->resolveProject($validated['project']);
+
+            if ($project === null) {
+                return Response::error("Nincs „{$validated['project']}” nevű projekt. Használd a list-projects eszközt a nevekhez.");
+            }
         }
 
         $agentId = null;
@@ -87,7 +104,7 @@ class CreateTaskTool extends LoggedTool
             'auto_run' => $validated['auto_run'] ?? false,
             'priority' => $validated['priority'] ?? TaskPriority::Medium->value,
             'due_date' => $validated['due_date'] ?? null,
-        ]);
+        ], $parent);
 
         foreach ($related as $attachment) {
             $attachments->attachToTask($attachment, $task);
@@ -113,8 +130,9 @@ class CreateTaskTool extends LoggedTool
     {
         return [
             'project' => $schema->string()
-                ->description('A projekt neve (vagy azonosítója), amelyhez a feladat tartozik.')
-                ->required(),
+                ->description('A projekt neve (vagy azonosítója), amelyhez a feladat tartozik. Subtasknál (parent_task_id megadva) elhagyható — a gyerek a szülő projektjéhez kerül.'),
+            'parent_task_id' => $schema->integer()
+                ->description('Opcionális: a szülő feladat azonosítója, ha ez egy felbontott részfeladat. Ekkor a gyerek a szülő projektjébe kerül, örökli a szülő auto_run értékét, és blokkoló kapcsolat jön létre (a szülő a gyerekre vár).'),
             'title' => $schema->string()
                 ->description('A feladat címe.')
                 ->required(),

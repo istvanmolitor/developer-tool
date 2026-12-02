@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\TaskLinkType;
 use App\Enums\TaskStatus;
+use App\Exceptions\TaskHandoffException;
 use App\Jobs\RunClaudePrompt;
 use App\Mcp\Servers\TaskServer;
 use App\Models\AgentContext;
@@ -12,26 +14,42 @@ use App\Models\Task;
 use App\Models\User;
 use App\Repositories\Contracts\SettingRepository;
 use App\Repositories\Contracts\TaskRepository;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
- * Minden feladat-létrehozás és -módosítás egyetlen belépési pontja.
+ * Minden feladat-létrehozás és -módosítás egyetlen belépési pontja, és a
+ * soros, egy-dolgozós feldolgozó otthona.
  *
- * Azért fut itt össze minden írás, hogy az automatikus indítás (auto_run)
- * logikája egy helyen, kézben tartva dőljön el, és NE keletkezzenek hurkok:
+ * A működés két, egymástól független mechanizmusra épül:
  *
- *  - Futást KIZÁRÓLAG az {@see autoRun()} indíthat magától, és csak akkor, ha a
- *    mentés valódi átadás volt (a felelős agent változott, vagy az auto_run most
- *    kapcsolódott be) — a dolgozó agent saját státusz-/komment-módosítása soha
- *    nem indít újra futást, így egy agent nem tudja saját magát körbe-indítani.
- *  - A {@see run()} az in_progress státuszt közvetlenül a repón át írja, kikerülve
- *    az {@see update()}-et, ezért ez az írás sosem lép vissza az autoRun őrbe.
- *  - Az agentek közti „oda-vissza adogatás" ellen a futtatási prompt
- *    ({@see TaskPromptBuilder}) ad fegyelmet; a vészfék a `pause_prompt_runs`
- *    kapcsoló (lásd {@see RunClaudePrompt}).
+ *  - A feladatokat egy központi sor ({@see TaskRepository::executionQueue()})
+ *    adja, fontossági sorrendben, a blokkoltak és a már foglaltak nélkül. A
+ *    {@see processQueue()} a sor első elemét adja át az agentjének, de csak ha
+ *    a rendszer nem foglalt. Minden releváns esemény (create/update/delete,
+ *    futás vége, heartbeat) meghívja a feldolgozót.
+ *  - A foglaltságot a task {@see Task::$held_by_agent_id} mezője jelzi: a
+ *    diszpécseléskor beáll, a futás végén ({@see onRunFinished()}) automatikusan
+ *    törlődik. Amíg van held task, a rendszer FOGLALT (nem indít újat), és a
+ *    held task kívül van a soron — az agent bármit módosíthat rajta anélkül,
+ *    hogy újraindulna. Az agentnek NEM kell elengednie, tehát nem is felejtheti el.
+ *
+ * A hurokvédelem a {@see enforceDoneHandoff()} kényszerből adódik: aki egy
+ * (auto_run) feladatot „kész" (done) státuszba tesz, kötelezően egy MÁSIK,
+ * jóváhagyó agentre adja át — sosem önmagára. Így egy `done` feladat mindig
+ * más agenthez kerül, és nem indíthatja újra magát. A félbehagyott futás a
+ * feladatot `in_progress`-ben hagyja, ami nem sorképes, így sem hurok, sem
+ * holtpont nem keletkezik; az anti-ping-pong fegyelmet a futtatási prompt
+ * ({@see TaskPromptBuilder}) adja, a vészfék a `pause_prompt_runs`
+ * ({@see RunClaudePrompt}).
  */
 class TaskService
 {
+    /**
+     * The lock that keeps two concurrent triggers from both dispatching a run.
+     */
+    private const PROCESS_LOCK = 'tasks:process';
+
     public function __construct(
         private ClaudePromptRunner $runner,
         private TaskPromptBuilder $prompts,
@@ -42,9 +60,7 @@ class TaskService
 
     /**
      * A create-nél beállítandó auto_run alapértelmezés: a globális „feladatok
-     * automatikus indítása" (auto_start_tasks) kapcsoló értéke. Ha be van
-     * kapcsolva, az új feladatok auto_run-nal jönnek létre (és agenthez rendelve
-     * azonnal indulnak); ha ki, kézi indításra várnak.
+     * automatikus indítása" (auto_start_tasks) kapcsoló értéke.
      */
     public function getDefaultAutoRun(): bool
     {
@@ -54,38 +70,36 @@ class TaskService
     /**
      * Feladat létrehozása a megadott projekt alatt.
      *
-     * A feladat-létrehozás egyetlen belépési pontja: a hívó a validált
-     * attribútumokat és a tulajdonos projektet adja át, a projekthez kötést
-     * pedig itt tesszük rá, hogy egyetlen hívó se írja közvetlenül a modellre.
+     * Ha $parent meg van adva (subtask), a gyerek örökli a szülő auto_run
+     * értékét, és egy `blocks` link jön létre (a gyerek blokkolja a szülőt), így
+     * a szülő addig kiesik a sorból, amíg a gyerek el nem készül.
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function create(Project $project, array $attributes): Task
+    public function create(Project $project, array $attributes, ?Task $parent = null): Task
     {
-        // Az auto_run értékét create-nél MINDIG a rendszer alapértelmezése adja
-        // (getDefaultAutoRun), függetlenül attól, mit adott át a hívó. Így azt,
-        // hogy egy új feladat automatikusan induljon-e, egységesen az
-        // „auto_start_tasks" kapcsoló dönti el, nem hívásonként.
-        $attributes['auto_run'] = $this->getDefaultAutoRun();
+        // Subtasknál a gyerek a szülő auto_run értékét kapja; egyébként a
+        // rendszer alapértelmezését (auto_start_tasks), függetlenül a hívótól.
+        $attributes['auto_run'] = $parent !== null
+            ? $parent->auto_run
+            : $this->getDefaultAutoRun();
 
-        // A project_id védett (guarded), ezért a feladatot a projekt reláción át
-        // állítjuk össze (ez beállítja az idegen kulcsot), a mentést a repó végzi.
+        // A project_id védett (guarded), ezért a reláción át állítjuk össze.
         $task = $project->tasks()->make($attributes);
 
-        // A létrehozó rögzítése ugyanazzal a logikával, mint a változásnapló
-        // (TaskObserver): ha van bejelentkezett felhasználó, ő a létrehozó;
-        // ha a hívás a tasks MCP-ből jön egy agent prompt-futása alatt, az agent.
         $userId = auth()->id();
         $task->created_by_user_id = $userId;
         $task->created_by_agent_id = $userId === null ? TaskServer::currentAgentId() : null;
 
         $task = $this->tasks->save($task);
-
         $task->setRelation('project', $project);
 
-        // Egy frissen létrehozott feladat abban a pillanatban átadódik a felelős
-        // agentnek, amint agenttel együtt születik meg.
-        $this->autoRun($task, triggered: $task->agent_id !== null);
+        if ($parent !== null) {
+            // A gyerek blokkolja a szülőt: a szülő vár, amíg a gyerek kész nem lesz.
+            $this->links->link($task, $parent, TaskLinkType::Blocks);
+        }
+
+        $this->processQueue();
 
         return $task;
     }
@@ -94,27 +108,17 @@ class TaskService
      * A megadott attribútumok alkalmazása egy meglévő feladatra és mentés.
      *
      * @param  array<string, mixed>  $attributes
+     *
+     * @throws TaskHandoffException ha egy auto_run feladat „kész" státuszba
+     *                              kerülne jóváhagyó (≠ önmaga) agent nélkül.
      */
     public function update(Task $task, array $attributes): Task
     {
+        $this->enforceDoneHandoff($task, $attributes);
+
         $task = $this->tasks->update($task, $attributes);
 
-        // Két dolog indíthat futást. Az egyik, ha a feladat egy (másik) agenthez
-        // kerül, azaz az agent_id változik. A másik, ha az auto_run MOST kapcsolt
-        // be: a wasChanged('auto_run') az autoRun() kapujával együtt pontosan a
-        // false → true átmenetet jelenti, és a kapcsoló ekkor egyszer billen, ezért
-        // ez sem hurkol. Minden más módosítás (amit a dolgozó agent a saját
-        // feladatán végez: státusz, komment, leírás) érintetlenül hagyja mindkettőt,
-        // ezért nem indít újra futást — így nincs önhurok.
-        $this->autoRun($task, triggered: $task->wasChanged('agent_id') || $task->wasChanged('auto_run'));
-
-        // Ha a feladat most fejeződött be (kész vagy lezárt), a rá VÁRÓ feladatok
-        // feloldódhatnak: amelyik automatikus indítású és már nincs más nyitott
-        // blokkolója, azt most átadjuk az agentjének. Ezek MÁS feladatok, tehát
-        // ez valódi átadás, nem önhurok.
-        if ($task->wasChanged('status') && in_array($task->status, [TaskStatus::Done, TaskStatus::Closed], true)) {
-            $this->runNewlyUnblocked($task);
-        }
+        $this->processQueue();
 
         return $task;
     }
@@ -133,75 +137,74 @@ class TaskService
     public function delete(Task $task): void
     {
         $this->tasks->delete($task);
+
+        $this->processQueue();
     }
 
     /**
-     * A feladat automatikus átadása az agentjének, ha a feladat engedi (auto_run),
-     * és ez a módosítás valóban indító esemény volt. Ez az EGYETLEN út, ami magától
-     * futást indít, ezért az itteni őrfeltételek azok, amik megakadályozzák a hurkot:
+     * A sor feldolgozása: ha a rendszer nem foglalt (nincs held task), a sor
+     * első jogosult feladatát átadja az agentjének. Visszaadja, indult-e futás.
      *
-     *  - Az auto_run a KAPU: ha false, itt azonnal kilépünk, és bármi is változott,
-     *    SOHA nem jön létre prompt/futás.
-     *  - A $triggered csak két esetben igaz: ha a feladat egy (másik) agenthez
-     *    került (az agent_id változott), vagy ha az auto_run most billent át
-     *    (a kapuval együtt: false → true). SOHA nem igaz egy státuszváltásra,
-     *    kommentre vagy más szerkesztésre, amit a dolgozó agent a saját feladatán
-     *    végez — egy agent tehát nem tudja saját magát körbe-indítani: a kapcsoló
-     *    bekapcsolása egyszer billen, utána a további mentések nem változtatják.
-     *  - A feladatnak futtatható státuszban kell lennie (nem piszkozat és nem
-     *    lezárt), és kell lennie agentnek, aki megkapja.
-     *
-     * A lenti run() az in_progress státuszt közvetlenül a repón át írja, kikerülve
-     * a fenti update()-et, így az az írás sosem lép vissza ebbe az őrbe.
+     * Egy atomi lock védi a „nem foglalt? → indíts" lépést, hogy két párhuzamos
+     * trigger (webkérés + queue worker) ne indítson egyszerre két futást.
      */
-    private function autoRun(Task $task, bool $triggered): void
+    public function processQueue(): bool
     {
-        // Kapu: auto_run == false → sosem jön létre prompt, bármi is változott.
-        if (! $task->auto_run) {
-            return;
+        $lock = Cache::lock(self::PROCESS_LOCK, 10);
+
+        if (! $lock->get()) {
+            return false;
         }
 
-        if (! $triggered || $task->agent_id === null || ! $task->status->isRunnable()) {
-            return;
-        }
+        try {
+            // Önjavítás: elengedjük a beragadt foglalásokat (held, de nincs
+            // mögötte pending/running futás — pl. kimaradt onRunFinished), hogy
+            // egy elveszett foglalás ne állítsa meg véglegesen a sort.
+            $this->tasks->releaseStaleHolds();
 
-        // Függőségi kapu: ha a feladatot még befejezetlen feladat blokkolja
-        // (`blocks`/`depends_on`), nem indul el — a blokkoló befejezésekor a
-        // runNewlyUnblocked() veszi majd fel újra.
-        if ($this->links->isBlocked($task)) {
-            return;
-        }
+            // Foglalt: már fog egy agent egy feladatot — nem veszünk ki újat.
+            if ($this->tasks->hasHeldTask()) {
+                return false;
+            }
 
-        $this->run($task);
+            $task = $this->tasks->nextInQueue();
+
+            if ($task === null) {
+                return false;
+            }
+
+            $this->run($task);
+
+            return true;
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
-     * A megadott (épp befejezett) feladatra váró feladatok automatikus indítása,
-     * ha már egyik blokkolójuk sincs nyitva. Minden jelölt az autoRun() kapuin
-     * megy át (auto_run, futtatható státusz, agent, függőségi kapu), ezért csak a
-     * ténylegesen feloldott, indítható feladatok indulnak el.
+     * Egy futás végén (siker vagy hiba) a feladat foglalása mindig feloldódik,
+     * majd a feldolgozó megpróbálja a következő feladatot. A feladat végső
+     * állapota (átadták-e, `in_progress`-ben maradt-e) dönti el, visszakerül-e
+     * a sorba.
      */
-    private function runNewlyUnblocked(Task $finished): void
+    public function onRunFinished(Task $task): void
     {
-        foreach ($this->links->tasksWaitingOn($finished) as $waiting) {
-            $this->autoRun($waiting, triggered: true);
-        }
+        // Elengedés: a futás véget ért. A repón át írjuk (nem az update()-en),
+        // hogy ne lépjen vissza a done-kényszerbe vagy a feldolgozóba.
+        $this->tasks->update($task, ['held_by_agent_id' => null]);
+
+        $this->processQueue();
     }
 
     /**
-     * A feladat átadása a hozzárendelt agentnek: beállít egy prompt-futást, ami
-     * elvégzi a munkát, és a feladatot in_progress státuszba állítja, hogy a
-     * következő kör már ne kapja fel újra. A beállított futást adja vissza.
+     * A feladat átadása a hozzárendelt agentnek: beállít egy prompt-futást, a
+     * feladatot in_progress-be teszi ÉS az agentre foglalja (held_by), hogy a
+     * következő kör már ne vegye ki a sorból. A beállított futást adja vissza.
      *
-     * Az opcionális user ahhoz köti a futást, aki elindította (pl. aki a Futtatás
-     * gombra kattintott); az automatikus indítás null-t hagy.
+     * A státusz- és foglalás-írás a repón át megy (nem az update()-en), így ez
+     * az írás sosem lép vissza a done-kényszerbe vagy a feldolgozóba.
      *
-     * A futás a feladat saját kontextusában indul ({@see AgentContext::forTask()}),
-     * tehát külön claude-munkamenetben a felhasználó chatjeitől; ugyanannak a
-     * feladatnak az újraindítása ugyanazt a beszélgetést folytatja, másik agentnek
-     * átadva viszont tiszta lappal indul.
-     *
-     * @throws RuntimeException ha a feladatnak nincs projektje vagy hozzárendelt agentje.
+     * @throws RuntimeException ha a feladatnak nincs projektje vagy agentje.
      */
     public function run(Task $task, ?User $user = null): PromptRun
     {
@@ -212,15 +215,63 @@ class TaskService
             throw new RuntimeException("A(z) #{$task->id} feladatnak nincs projektje vagy hozzárendelt agentje.");
         }
 
-        // A feladat a saját kontextusában (külön claude-munkamenetben) fut, nem a
-        // felhasználó és az agent beszélgetésében; újraindításkor ugyanott folytatódik.
         $run = $this->runner->queueInContext(
             AgentContext::forTask($task, $agent, $user),
             $this->prompts->build($project, $task),
         );
 
-        $this->tasks->update($task, ['status' => TaskStatus::InProgress]);
+        $this->tasks->update($task, [
+            'status' => TaskStatus::InProgress,
+            'held_by_agent_id' => $agent->id,
+        ]);
 
         return $run;
+    }
+
+    /**
+     * Kikényszeríti, hogy egy auto_run feladat „kész" (done) státuszba csak úgy
+     * kerülhessen, ha egyúttal egy MÁSIK, jóváhagyó agentre adják át — sosem a
+     * dolgozóra (a módosítás előtti felelősre) magára. Ez a soros feldolgozó
+     * önhurok-védelme: egy `done` feladat mindig más agenthez kerül, így a
+     * dolgozó sosem veheti fel újra a saját kész feladatát.
+     *
+     * @param  array<string, mixed>  $attributes
+     *
+     * @throws TaskHandoffException
+     */
+    private function enforceDoneHandoff(Task $task, array $attributes): void
+    {
+        // Csak a done-ba való ÁTMENET érdekes (nem egy már kész feladat egyéb
+        // szerkesztése), és csak auto_run feladatnál (csak ezek kerülnek a sorba,
+        // tehát csak ezek hurkolhatnának).
+        if (! array_key_exists('status', $attributes)) {
+            return;
+        }
+
+        $newStatus = $attributes['status'];
+        $newStatus = $newStatus instanceof TaskStatus ? $newStatus : TaskStatus::from((string) $newStatus);
+
+        if ($newStatus !== TaskStatus::Done || $task->status === TaskStatus::Done) {
+            return;
+        }
+
+        $resultingAutoRun = array_key_exists('auto_run', $attributes)
+            ? (bool) $attributes['auto_run']
+            : $task->auto_run;
+
+        if (! $resultingAutoRun) {
+            return;
+        }
+
+        // A „dolgozó" a módosítás ELŐTTI felelős; az eredmény felelőse ettől
+        // különbözzön (és legyen megadva), különben a feladat önmagát indítaná újra.
+        $workerAgentId = $task->agent_id;
+        $resultingAgentId = array_key_exists('agent_id', $attributes)
+            ? ($attributes['agent_id'] === null ? null : (int) $attributes['agent_id'])
+            : $workerAgentId;
+
+        if ($resultingAgentId === null || $resultingAgentId === $workerAgentId) {
+            throw TaskHandoffException::approverRequired();
+        }
     }
 }

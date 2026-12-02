@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $project_id
  * @property int|null $agent_id
+ * @property int|null $held_by_agent_id
  * @property int|null $created_by_user_id
  * @property int|null $created_by_agent_id
  * @property string $title
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read Project $project
  * @property-read Agent|null $agent
+ * @property-read Agent|null $heldBy
  * @property-read User|null $createdByUser
  * @property-read Agent|null $createdByAgent
  * @property-read array{type: 'user'|'agent'|null, name: string|null, avatar_url: string|null} $creator
@@ -57,6 +59,7 @@ class Task extends Model implements Searchable
 
     protected $fillable = [
         'agent_id',
+        'held_by_agent_id',
         'title',
         'type',
         'description',
@@ -99,6 +102,17 @@ class Task extends Model implements Searchable
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class);
+    }
+
+    /**
+     * The agent currently holding (actively working) the task, if any. Set
+     * while a run is dispatched for it, cleared when the run finishes.
+     *
+     * @return BelongsTo<Agent, $this>
+     */
+    public function heldBy(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class, 'held_by_agent_id');
     }
 
     /**

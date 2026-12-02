@@ -44,8 +44,10 @@ hozzászólásokból áll össze a feladat követhető előzménye.
 
 Amikor a javítás és a bizonyító teszt kész, a feladat ne álljon meg nálad:
 
-1. `update-task`: rendeld a feladatot a következő agentre (`agent: <slug>`), a státusz
-   maradjon `in_progress`.
+1. `update-task`: rendeld a feladatot a következő agentre (`agent: <slug>`), **a státuszt
+   állítsd `todo`-ra** — így a feladat visszakerül a végrehajtási sorba, és a következő
+   agent automatikusan felveszi. (Ha `in_progress`-ben hagyod, kiesik a sorból, és a lánc
+   megáll — az `in_progress` csak a nálad lévő, éppen futó munkát jelenti.)
 2. `add-task-comment`: a gyökérok, a javítás és a bizonyító teszt összefoglalója.
 3. Szükség esetén `send-message` a következő agentnek.
 

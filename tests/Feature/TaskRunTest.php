@@ -9,7 +9,10 @@ use App\Models\Project;
 use App\Models\PromptRun;
 use App\Models\Task;
 use App\Models\User;
+use App\Repositories\Contracts\SettingRepository;
+use App\Services\ClaudePromptRunner;
 use App\Services\TaskService;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -111,11 +114,15 @@ test('a task runs in a context of its own, apart from the user chat with the sam
 
     $context = PromptRun::sole()->agentContext;
 
+    // A Play a feladatot a végrehajtási sorba teszi, és a feldolgozó
+    // rendszer-indítással (felhasználó nélkül) futtatja — a task-kontextus nem
+    // a kattintó felhasználóhoz kötődik, hanem a saját, chattől külön
+    // kontextusában fut.
     expect($context->id)->not->toBe($chat->id)
         ->and($context->task_id)->toBe($task->id)
         ->and($context->agent_id)->toBe($agent->id)
         ->and($context->project_id)->toBe($this->alpha->id)
-        ->and($context->user_id)->toBe($user->id);
+        ->and($context->user_id)->toBeNull();
 
     // The chat goes on in its own context, never in the task's.
     expect(AgentContext::current($this->alpha, $agent, $user)->id)->toBe($chat->id);
@@ -145,4 +152,59 @@ test('running the same task again continues its context, another agent gets a fr
     expect($third->agent_context_id)->not->toBe($first->agent_context_id)
         ->and($third->agentContext->task_id)->toBe($task->id)
         ->and($third->agentContext->agent_id)->toBe($other->id);
+});
+
+test('a Claude használati limitbe futó futás újrapróbálkozik: a feladat foglalása megmarad, a sor nem lép tovább', function () {
+    Process::fake([
+        '*' => Process::result(output: "You've hit your 5-hour limit · resets 7:50pm (UTC)", exitCode: 1),
+    ]);
+    Queue::fake();
+
+    $agent = Agent::factory()->create();
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::InProgress,
+        'auto_run' => true,
+        'held_by_agent_id' => $agent->id,   // épp ez a feladat fut
+    ]);
+    $run = PromptRun::factory()
+        ->inContext(['project_id' => $this->alpha->id, 'agent_id' => $agent->id, 'task_id' => $task->id])
+        ->create();
+
+    (new RunClaudePrompt($run))->handle(app(ClaudePromptRunner::class), app(SettingRepository::class));
+
+    // A limit átmeneti: a futás nem failed, hanem visszakerül pending-be és újra sorba áll.
+    expect($run->fresh()->status)->toBe(PromptRunStatus::Pending)
+        ->and($run->fresh()->finished_at)->toBeNull();
+    Queue::assertPushed(RunClaudePrompt::class, fn (RunClaudePrompt $job) => $job->promptRun->is($run));
+
+    // A feladat foglalása MEGMARAD → a soros feldolgozó nem indít másik feladatot a falba.
+    expect($task->fresh()->held_by_agent_id)->toBe($agent->id)
+        ->and($task->fresh()->status)->toBe(TaskStatus::InProgress);
+});
+
+test('valódi (nem limit) hibánál a foglalás feloldódik és a sor továbbléphet', function () {
+    Process::fake([
+        '*' => Process::result(output: '', errorOutput: 'boom', exitCode: 1),
+    ]);
+    Queue::fake();
+
+    $agent = Agent::factory()->create();
+    $task = Task::factory()->create([
+        'project_id' => $this->alpha->id,
+        'agent_id' => $agent->id,
+        'status' => TaskStatus::InProgress,
+        'auto_run' => true,
+        'held_by_agent_id' => $agent->id,
+    ]);
+    $run = PromptRun::factory()
+        ->inContext(['project_id' => $this->alpha->id, 'agent_id' => $agent->id, 'task_id' => $task->id])
+        ->create();
+
+    (new RunClaudePrompt($run))->handle(app(ClaudePromptRunner::class), app(SettingRepository::class));
+
+    // Valódi hiba: a futás failed marad, a foglalás feloldódik (a sor továbbléphet).
+    expect($run->fresh()->status)->toBe(PromptRunStatus::Failed);
+    expect($task->fresh()->held_by_agent_id)->toBeNull();
 });

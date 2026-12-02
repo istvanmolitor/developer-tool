@@ -18,3 +18,9 @@ Schedule::command('mailboxes:fetch')
 Schedule::command('scheduled-tasks:run')
     ->everyMinute()
     ->withoutOverlapping();
+
+// Every minute, nudge the task queue — a safety net for cold starts and any
+// missed trigger, so a free system picks up the next task even without an event.
+Schedule::command('tasks:process')
+    ->everyMinute()
+    ->withoutOverlapping();
