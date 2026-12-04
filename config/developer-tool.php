@@ -113,6 +113,10 @@ return [
         'skip_permissions' => env('DEVELOPER_TOOL_CLAUDE_SKIP_PERMISSIONS', true),
         'timeout' => (int) env('DEVELOPER_TOOL_CLAUDE_TIMEOUT', 1800),
         'home' => env('DEVELOPER_TOOL_CLAUDE_HOME'),
+        // When set, claude reads its config (and account/credentials) from this
+        // directory instead of $HOME/.claude — the way to point the headless runs
+        // at a specific account (e.g. the dh.hu team login in ~/.claude-dh).
+        'config_dir' => env('DEVELOPER_TOOL_CLAUDE_CONFIG_DIR') ?: env('CLAUDE_CONFIG_DIR'),
     ],
 
     /*

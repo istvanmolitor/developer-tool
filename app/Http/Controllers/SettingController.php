@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateCostSettingsRequest;
 use App\Http\Requests\UpdateRunSettingsRequest;
 use App\Repositories\Contracts\SettingRepository;
+use App\Services\ClaudeAccountStatus;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -67,5 +68,16 @@ class SettingController extends Controller
         $this->toast(__('Beállítások mentve.'));
 
         return to_route('app-settings.costs.edit');
+    }
+
+    /**
+     * Show the Claude account + usage tab: which account the headless `claude -p`
+     * runs are logged in as, and how much of each usage window is left.
+     */
+    public function claude(ClaudeAccountStatus $status): Response
+    {
+        return Inertia::render('AppSettings/Claude', [
+            'status' => $status->get(),
+        ]);
     }
 }

@@ -265,9 +265,14 @@ class ClaudePromptRunner
     private function environment(): array
     {
         $home = config('developer-tool.claude.home');
+        $configDir = config('developer-tool.claude.config_dir');
 
         return array_filter([
             'HOME' => $home ?: null,
+            // When set, claude reads its account/credentials from here instead of
+            // $HOME/.claude — this is how the runs pick a specific login (e.g. the
+            // dh.hu team account). Mirrored by ClaudeAccountStatus for the UI.
+            'CLAUDE_CONFIG_DIR' => $configDir ?: null,
             // Claude Code otherwise defers part of the tool list and hands the model
             // only the tools it guesses the run will need, loadable on demand through
             // its own search tool. An agent here has no such tool, and its tools list

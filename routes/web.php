@@ -57,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('app-settings', [SettingController::class, 'update'])->name('app-settings.update');
     Route::get('app-settings/costs', [SettingController::class, 'editCosts'])->name('app-settings.costs.edit');
     Route::patch('app-settings/costs', [SettingController::class, 'updateCosts'])->name('app-settings.costs.update');
+    Route::get('app-settings/claude', [SettingController::class, 'claude'])->name('app-settings.claude');
 
     // The prompts the app sends to its agents: listed and editable, reached as a
     // tab under the settings. Each one is looked up by its slug from the code,

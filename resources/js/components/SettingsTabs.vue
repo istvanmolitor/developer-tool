@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ScrollText, SlidersHorizontal, Wallet } from '@lucide/vue';
+import { Gauge, ScrollText, SlidersHorizontal, Wallet } from '@lucide/vue';
 import { computed } from 'vue';
 import appSettings from '@/routes/app-settings';
 import promptRoutes from '@/routes/prompts';
@@ -19,6 +19,12 @@ const items = computed(() => [
         icon: Wallet,
         href: appSettings.costs.edit().url,
         component: 'AppSettings/Costs',
+    },
+    {
+        title: 'Claude fiók',
+        icon: Gauge,
+        href: appSettings.claude().url,
+        component: 'AppSettings/Claude',
     },
     {
         title: 'Promptok',

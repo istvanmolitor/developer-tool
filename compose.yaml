@@ -17,11 +17,15 @@ services:
             XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
             XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
             IGNITION_LOCAL_SITES_PATH: '${PWD}'
+            # The container's own claude login lives in the claude-config volume at
+            # /home/sail/.claude. CLAUDE_CONFIG_DIR keeps the whole config (account,
+            # token, projects) in that one directory, so a single volume persists it.
+            # No host config is used — log in inside the container; it survives restarts.
+            CLAUDE_CONFIG_DIR: /home/sail/.claude
         volumes:
             - '.:/var/www/html'
             - '${DEVELOPER_TOOL_PROJECTS_HOST_PATH:-../projects}:/projects'
-            - '${HOME}/.claude:/home/sail/.claude'
-            - '${HOME}/.claude.json:/home/sail/.claude.json'
+            - 'claude-config:/home/sail/.claude'
         networks:
             - sail
         depends_on:
@@ -47,11 +51,13 @@ services:
             XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
             XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
             IGNITION_LOCAL_SITES_PATH: '${PWD}'
+            # Shares the same claude-config volume as the web container, so both use
+            # the one in-container login. See the laravel.test service for details.
+            CLAUDE_CONFIG_DIR: /home/sail/.claude
         volumes:
             - '.:/var/www/html'
             - '${DEVELOPER_TOOL_PROJECTS_HOST_PATH:-../projects}:/projects'
-            - '${HOME}/.claude:/home/sail/.claude'
-            - '${HOME}/.claude.json:/home/sail/.claude.json'
+            - 'claude-config:/home/sail/.claude'
         networks:
             - sail
         depends_on:
@@ -126,4 +132,7 @@ volumes:
     sail-redis:
         driver: local
     sail-elasticsearch:
+        driver: local
+    # The container's own claude login (account + token), shared by web and queue.
+    claude-config:
         driver: local
