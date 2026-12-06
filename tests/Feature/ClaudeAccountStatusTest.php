@@ -183,6 +183,71 @@ test('an unreadable config file is reported, not mistaken for a logout', functio
     }
 })->skip(fn () => posix_getuid() === 0, 'root bypasses file permission checks');
 
+test('a wiped access token is reported as needing a fresh login', function () {
+    // A failed refresh empties the accessToken and zeroes expiresAt; the account is
+    // still "logged in" (oauthAccount present) but cannot fetch usage or run.
+    $dir = sys_get_temp_dir().'/claude-dead-'.uniqid();
+    mkdir($dir, 0777, true);
+    file_put_contents($dir.'/.claude.json', json_encode([
+        'oauthAccount' => ['emailAddress' => 'molitor.istvan@dh.hu', 'displayName' => 'Molitor István', 'organizationType' => 'claude_team'],
+    ]));
+    file_put_contents($dir.'/.credentials.json', json_encode([
+        'claudeAiOauth' => ['accessToken' => '', 'expiresAt' => 0],
+    ]));
+
+    config(['developer-tool.claude.config_dir' => $dir]);
+
+    try {
+        $this->get(route('app-settings.claude'))
+            ->assertOk()
+            ->assertInertia(
+                fn ($page) => $page
+                    ->where('status.logged_in', true)
+                    ->where('status.needs_relogin', true)
+                    ->where('status.token_expired', true)
+                    // expiresAt 0 must not render as a 1970 date.
+                    ->where('status.token_expires_at', null)
+                    ->where('status.windows', [])
+            );
+    } finally {
+        @unlink($dir.'/.claude.json');
+        @unlink($dir.'/.credentials.json');
+        @rmdir($dir);
+    }
+});
+
+test('an expired but present token is refreshable, not a re-login', function () {
+    // Token still present, just past its expiry: the next run refreshes it, so this
+    // is the soft "token_expired" state, not needs_relogin.
+    $dir = sys_get_temp_dir().'/claude-stale-'.uniqid();
+    mkdir($dir, 0777, true);
+    file_put_contents($dir.'/.claude.json', json_encode([
+        'oauthAccount' => ['emailAddress' => 'molitor.istvan@dh.hu', 'displayName' => 'Molitor István', 'organizationType' => 'claude_team'],
+    ]));
+    file_put_contents($dir.'/.credentials.json', json_encode([
+        // Expired well in the past, but the token string is still there.
+        'claudeAiOauth' => ['accessToken' => 'tok-stale', 'expiresAt' => 1577836800000],
+    ]));
+
+    config(['developer-tool.claude.config_dir' => $dir]);
+
+    try {
+        $this->get(route('app-settings.claude'))
+            ->assertOk()
+            ->assertInertia(
+                fn ($page) => $page
+                    ->where('status.logged_in', true)
+                    ->where('status.token_expired', true)
+                    ->where('status.needs_relogin', false)
+                    ->where('status.windows', [])
+            );
+    } finally {
+        @unlink($dir.'/.claude.json');
+        @unlink($dir.'/.credentials.json');
+        @rmdir($dir);
+    }
+});
+
 test('a near-exhausted weekly window is flagged critical', function () {
     writeClaudeJson($this->claudeHome, [
         'oauthAccount' => ['emailAddress' => 'pilot@example.com', 'displayName' => 'Test Pilot'],

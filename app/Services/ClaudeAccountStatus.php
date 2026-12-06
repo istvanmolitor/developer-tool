@@ -57,8 +57,61 @@ class ClaudeAccountStatus
             'windows' => $this->windows($utilization),
             'breakdown' => $this->breakdown($utilization),
             'fetched_at' => $fetchedAt,
+            // Why the usage may be blank: the token the page reads is no longer
+            // usable. "token_expired" is the soft case (the next run refreshes it);
+            // "needs_relogin" is the hard case (the token is gone / was wiped by a
+            // failed refresh, so a fresh login is required). Both are false for a
+            // not-logged-in account, which has its own banner.
+            'token_expired' => $account !== null && $this->tokenExpired($oauth),
+            'needs_relogin' => $account !== null && $this->needsRelogin($oauth),
             'token_expires_at' => $this->millisToIso($oauth['expiresAt'] ?? null),
         ];
+    }
+
+    /**
+     * Whether the access token the page reads cannot currently fetch live usage:
+     * it is missing, wiped (expiresAt 0), or its expiry is in the past. The CLI
+     * refreshes an expired token on its next run, so this alone is often transient.
+     *
+     * @param  array<string, mixed>|null  $oauth
+     */
+    private function tokenExpired(?array $oauth): bool
+    {
+        if (! is_array($oauth)) {
+            return true;
+        }
+
+        $token = $oauth['accessToken'] ?? null;
+        if (! is_string($token) || $token === '') {
+            return true;
+        }
+
+        $expiresAt = $oauth['expiresAt'] ?? null;
+        if (! is_numeric($expiresAt) || (int) $expiresAt <= 0) {
+            return true;
+        }
+
+        return ((int) $expiresAt) / 1000 < CarbonImmutable::now()->getTimestamp();
+    }
+
+    /**
+     * Whether a fresh `claude` login is required: the account is logged in (there is
+     * an oauthAccount), but there is no usable access token to refresh from. A failed
+     * refresh wipes the accessToken to empty (and expiresAt to 0), so an empty token
+     * next to a logged-in account is the reliable "the session died" signal — distinct
+     * from a merely-expired-but-still-present token the next run can refresh.
+     *
+     * @param  array<string, mixed>|null  $oauth
+     */
+    private function needsRelogin(?array $oauth): bool
+    {
+        if (! is_array($oauth)) {
+            return true;
+        }
+
+        $token = $oauth['accessToken'] ?? null;
+
+        return ! is_string($token) || $token === '';
     }
 
     /**
@@ -339,7 +392,9 @@ class ClaudeAccountStatus
 
     private function millisToIso(mixed $millis): ?string
     {
-        if (! is_numeric($millis)) {
+        // Treat 0/negative as "no timestamp": a failed refresh wipes expiresAt to 0,
+        // which would otherwise render as 1970-01-01.
+        if (! is_numeric($millis) || (int) $millis <= 0) {
             return null;
         }
 

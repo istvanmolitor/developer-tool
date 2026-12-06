@@ -46,6 +46,8 @@ interface ClaudeStatus {
     windows: UsageWindow[];
     breakdown: BreakdownRow[];
     fetched_at: string | null;
+    token_expired: boolean;
+    needs_relogin: boolean;
     token_expires_at: string | null;
 }
 
@@ -183,6 +185,50 @@ const fetchedAgo = computed<string | null>(() => {
             </Card>
 
             <template v-else>
+                <!-- Session died: the token was wiped / never refreshed. A fresh
+                     login is required; runs would fail auth and usage can't load. -->
+                <Card v-if="status.needs_relogin" class="border-destructive/50">
+                    <CardContent class="flex items-start gap-3 py-4 text-sm">
+                        <TriangleAlert class="mt-0.5 size-5 shrink-0 text-destructive" />
+                        <div class="space-y-2">
+                            <p class="font-medium">
+                                A Claude munkamenet lejárt — új bejelentkezés szükséges
+                            </p>
+                            <p class="text-muted-foreground">
+                                A fiók be van jelentkezve, de a hozzáférési token
+                                elveszett és nem volt frissíthető. Emiatt a usage keret
+                                nem kérhető le, és a claude -p futtatások is auth hibát
+                                kapnának. Jelentkezz be újra a konténerben a
+                                <strong>sail</strong> felhasználóval, egy
+                                <strong>valódi terminálban</strong> (nem a Claude Code
+                                <code class="rounded bg-muted px-1">!</code> promptján
+                                át — ahhoz terminál kell):
+                            </p>
+                            <pre class="overflow-x-auto rounded bg-muted px-2 py-1.5 text-xs"><code>docker compose exec -u sail laravel.test claude auth login</code></pre>
+                            <p class="text-muted-foreground">
+                                Kövesd a kiírt URL-t, engedélyezd a böngészőben, majd
+                                illeszd vissza a kódot. Utána ellenőrizd:
+                                <code class="rounded bg-muted px-1">claude auth status</code>.
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <!-- Token expired but still present: the next run refreshes it. -->
+                <Card v-else-if="status.token_expired">
+                    <CardContent class="flex items-start gap-3 py-4 text-sm">
+                        <TriangleAlert class="mt-0.5 size-5 shrink-0 text-amber-500" />
+                        <div class="space-y-1">
+                            <p class="font-medium">A hozzáférési token lejárt</p>
+                            <p class="text-muted-foreground">
+                                A usage keret csak érvényes tokennel kérhető le. A
+                                következő claude futtatás automatikusan frissíti a
+                                tokent; ha a frissítés is elbukik, új bejelentkezés kell.
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
                 <!-- Logged-in account -->
                 <Card>
                     <CardHeader>
@@ -241,7 +287,14 @@ const fetchedAgo = computed<string | null>(() => {
                     </CardHeader>
                     <CardContent class="space-y-6">
                         <p
-                            v-if="status.windows.length === 0"
+                            v-if="status.windows.length === 0 && status.token_expired"
+                            class="text-sm text-muted-foreground"
+                        >
+                            A usage keret nem kérhető le lejárt token mellett — lásd a
+                            fenti figyelmeztetést.
+                        </p>
+                        <p
+                            v-else-if="status.windows.length === 0"
                             class="text-sm text-muted-foreground"
                         >
                             Még nincs gyorsítótárazott usage adat. Az adat az első
