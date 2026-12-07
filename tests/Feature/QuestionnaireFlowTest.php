@@ -81,10 +81,7 @@ test('submitting fails validation when a required question is unanswered', funct
 test('a user-bound questionnaire requires the recipient to be logged in', function () {
     $recipient = User::factory()->create(['email' => 'belso@example.test']);
     $other = User::factory()->create();
-    $questionnaire = Questionnaire::factory()->sent()->create([
-        'recipient_user_id' => $recipient->id,
-        'recipient_email' => 'belso@example.test',
-    ]);
+    $questionnaire = Questionnaire::factory()->sent()->recipient('belso@example.test')->create();
 
     // Guest is sent to login.
     $this->get(route('questionnaire.fill', $questionnaire->token))
@@ -106,9 +103,7 @@ test('approving queues a run for the sending agent with the answers', function (
 
     $project = Project::factory()->create();
     $agent = Agent::factory()->create();
-    $questionnaire = Questionnaire::factory()->for($project)->answered()->create([
-        'created_by_agent_id' => $agent->id,
-    ]);
+    $questionnaire = Questionnaire::factory()->forProject($project, $agent)->answered()->create();
     $questionnaire->questions()->create(['label' => 'Mi a cél?', 'answer' => 'Gyorsaság', 'position' => 0]);
 
     $user = User::factory()->create();
@@ -133,10 +128,11 @@ test('resending e-mails the link again and keeps the answered status', function 
     $project = Project::factory()->create();
     $agent = Agent::factory()->create();
     Mailbox::factory()->create(['agent_id' => $agent->id, 'project_id' => $project->id]);
-    $questionnaire = Questionnaire::factory()->for($project)->answered()->create([
-        'created_by_agent_id' => $agent->id,
-        'recipient_email' => 'cimzett@example.test',
-    ]);
+    $questionnaire = Questionnaire::factory()
+        ->forProject($project, $agent)
+        ->recipient('cimzett@example.test')
+        ->answered()
+        ->create();
     $questionnaire->questions()->create(['label' => 'Mi a cél?', 'answer' => 'X', 'position' => 0]);
 
     $this->actingAs(User::factory()->create())
@@ -152,9 +148,8 @@ test('an approved questionnaire link cannot be resent', function () {
 
     $agent = Agent::factory()->create();
     Mailbox::factory()->create(['agent_id' => $agent->id]);
-    $questionnaire = Questionnaire::factory()->create([
+    $questionnaire = Questionnaire::factory()->fromAgent($agent)->create([
         'status' => QuestionnaireStatus::Approved,
-        'created_by_agent_id' => $agent->id,
     ]);
 
     $this->actingAs(User::factory()->create())

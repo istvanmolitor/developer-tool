@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Bot, Check, FolderGit2, Mail, Send } from '@lucide/vue';
+import { Bot, Check, FolderGit2, ListTodo, Mail, MessagesSquare, Send } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { useConfirm } from '@/composables/useConfirm';
 import { Badge, type BadgeVariants } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import agentContexts from '@/routes/agent-contexts';
 import promptRuns from '@/routes/prompt-runs';
 import questionnaires from '@/routes/questionnaires';
+import tasks from '@/routes/projects/tasks';
 
 type Question = {
     id: number;
@@ -32,6 +34,9 @@ type Questionnaire = {
     approved_by: string | null;
     answered_at: string | null;
     approved_at: string | null;
+    context_id: number | null;
+    task_id: number | null;
+    task_title: string | null;
     questions: Question[];
 };
 
@@ -117,9 +122,37 @@ function statusVariant(status: string): BadgeVariants['variant'] {
                     <FolderGit2 class="size-4 text-muted-foreground" />
                     <span>{{ questionnaire.project }}</span>
                 </div>
+                <div v-if="questionnaire.task_id" class="flex items-center gap-2">
+                    <ListTodo class="size-4 text-muted-foreground" />
+                    <span>
+                        Feladat:
+                        <Link
+                            v-if="questionnaire.project"
+                            :href="tasks.show({ project: questionnaire.project, task: questionnaire.task_id }).url"
+                            class="underline underline-offset-4"
+                        >
+                            #{{ questionnaire.task_id }}{{ questionnaire.task_title ? ` – ${questionnaire.task_title}` : '' }}
+                        </Link>
+                        <template v-else>
+                            #{{ questionnaire.task_id }}{{ questionnaire.task_title ? ` – ${questionnaire.task_title}` : '' }}
+                        </template>
+                    </span>
+                </div>
                 <div v-if="questionnaire.sending_agent" class="flex items-center gap-2">
                     <Bot class="size-4 text-muted-foreground" />
                     <span>Küldő agent: {{ questionnaire.sending_agent }}</span>
+                </div>
+                <div v-if="questionnaire.context_id" class="flex items-center gap-2">
+                    <MessagesSquare class="size-4 text-muted-foreground" />
+                    <span>
+                        Beszélgetés:
+                        <Link
+                            :href="agentContexts.show(questionnaire.context_id).url"
+                            class="underline underline-offset-4"
+                        >
+                            kontextus #{{ questionnaire.context_id }}
+                        </Link>
+                    </span>
                 </div>
                 <div v-if="questionnaire.approved_by" class="flex items-center gap-2">
                     <Check class="size-4 text-muted-foreground" />

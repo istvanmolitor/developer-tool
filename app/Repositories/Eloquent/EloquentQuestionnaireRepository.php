@@ -21,7 +21,7 @@ class EloquentQuestionnaireRepository extends EloquentRepository implements Ques
     public function findByToken(string $token): ?Questionnaire
     {
         return $this->newQuery()
-            ->with('questions')
+            ->with(['questions', 'recipientMailAddress'])
             ->where('token', $token)
             ->first();
     }
@@ -29,15 +29,16 @@ class EloquentQuestionnaireRepository extends EloquentRepository implements Ques
     public function findWithQuestions(int $id): ?Questionnaire
     {
         return $this->newQuery()
-            ->with('questions')
+            ->with(['questions', 'agentContext', 'recipientMailAddress'])
             ->find($id);
     }
 
     public function forProject(Project $project, ?QuestionnaireStatus $status = null): Collection
     {
         return $this->newQuery()
-            ->where('project_id', $project->id)
+            ->whereHas('agentContext', fn ($query) => $query->where('project_id', $project->id))
             ->when($status !== null, fn ($query) => $query->where('status', $status->value))
+            ->with('recipientMailAddress')
             ->withCount('questions')
             ->latest()
             ->get();

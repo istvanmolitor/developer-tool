@@ -4,8 +4,6 @@ namespace App\Mcp\Tools;
 
 use App\Enums\QuestionType;
 use App\Mcp\Servers\QuestionnaireServer;
-use App\Repositories\Contracts\AgentRepository;
-use App\Repositories\Contracts\ProjectRepository;
 use App\Services\QuestionnaireService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\Rules\Enum;
@@ -23,8 +21,6 @@ class CreateQuestionnaireTool extends LoggedTool
     public function run(
         Request $request,
         QuestionnaireService $questionnaires,
-        ProjectRepository $projects,
-        AgentRepository $agents,
     ): Response {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -38,23 +34,14 @@ class CreateQuestionnaireTool extends LoggedTool
             'questions.*.required' => ['nullable', 'boolean'],
         ]);
 
-        $projectId = QuestionnaireServer::currentProjectId();
-        $agentId = QuestionnaireServer::currentAgentId();
+        $context = QuestionnaireServer::currentContext();
 
-        if ($projectId === null || $agentId === null) {
-            return Response::error('Ez az eszköz csak egy agent-futásból használható (a projekt és a küldő agent a futásból jön).');
-        }
-
-        $project = $projects->find($projectId);
-        $agent = $agents->find($agentId);
-
-        if ($project === null || $agent === null) {
-            return Response::error('A futás projektje vagy agentje már nem létezik.');
+        if ($context === null || $context->agent_id === null) {
+            return Response::error('Ez az eszköz csak egy agent-futásból használható (a projekt, a küldő agent és a task a futás kontextusából jön).');
         }
 
         $questionnaire = $questionnaires->create(
-            $project,
-            $agent,
+            $context,
             [
                 'title' => $validated['title'],
                 'description' => $validated['description'] ?? null,

@@ -77,8 +77,10 @@ class QuestionnaireServer extends Server
 
     /**
      * The agent context of the prompt run the server was started for, if any.
+     * A created questionnaire hangs off this context — its project, sending agent
+     * and task all come from it.
      */
-    private static function currentContext(): ?AgentContext
+    public static function currentContext(): ?AgentContext
     {
         $promptRunId = (int) getenv(self::PROMPT_RUN_ENV);
 

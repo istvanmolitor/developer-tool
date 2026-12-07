@@ -48,11 +48,12 @@ test('create-questionnaire creates a draft with its questions attributed to the 
     $questionnaire = Questionnaire::sole();
 
     expect($questionnaire)
-        ->project_id->toBe($this->project->id)
-        ->created_by_agent_id->toBe($this->agent->id)
-        ->recipient_email->toBe('kulso@example.test')
-        ->recipient_user_id->toBeNull()
+        ->agent_context_id->toBe($this->run->agent_context_id)
         ->status->toBe(QuestionnaireStatus::Draft);
+    expect($questionnaire->project()?->id)->toBe($this->project->id);
+    expect($questionnaire->sendingAgent()?->id)->toBe($this->agent->id);
+    expect($questionnaire->recipientEmail())->toBe('kulso@example.test');
+    expect($questionnaire->requiresLogin())->toBeFalse();
 
     expect($questionnaire->questions)->toHaveCount(2);
     expect($questionnaire->questions->first())
@@ -70,7 +71,10 @@ test('create-questionnaire binds a known user as the recipient', function () {
         'questions' => [['label' => 'Oké?']],
     ])->assertOk();
 
-    expect(Questionnaire::sole()->recipient_user_id)->toBe($user->id);
+    $questionnaire = Questionnaire::sole();
+
+    expect($questionnaire->requiresLogin())->toBeTrue();
+    expect($questionnaire->recipientUser()?->id)->toBe($user->id);
 });
 
 test('create-questionnaire refuses to run outside an agent run', function () {
@@ -86,10 +90,10 @@ test('create-questionnaire refuses to run outside an agent run', function () {
 });
 
 test('send-questionnaire e-mails the link and marks it sent', function () {
-    $questionnaire = Questionnaire::factory()->for($this->project)->create([
-        'created_by_agent_id' => $this->agent->id,
-        'recipient_email' => 'kulso@example.test',
-    ]);
+    $questionnaire = Questionnaire::factory()
+        ->forProject($this->project, $this->agent)
+        ->recipient('kulso@example.test')
+        ->create();
 
     QuestionnaireServer::tool(SendQuestionnaireTool::class, [
         'questionnaire_id' => $questionnaire->id,
@@ -102,7 +106,7 @@ test('send-questionnaire e-mails the link and marks it sent', function () {
 });
 
 test('send-questionnaire refuses a questionnaire from another project', function () {
-    $other = Questionnaire::factory()->create(['created_by_agent_id' => $this->agent->id]);
+    $other = Questionnaire::factory()->fromAgent($this->agent)->create();
 
     QuestionnaireServer::tool(SendQuestionnaireTool::class, [
         'questionnaire_id' => $other->id,
@@ -112,7 +116,7 @@ test('send-questionnaire refuses a questionnaire from another project', function
 });
 
 test('get-questionnaire returns the questions and saved answers', function () {
-    $questionnaire = Questionnaire::factory()->for($this->project)->create();
+    $questionnaire = Questionnaire::factory()->forProject($this->project)->create();
     $questionnaire->questions()->create(['label' => 'Szín?', 'answer' => 'kék', 'position' => 0]);
 
     QuestionnaireServer::tool(GetQuestionnaireTool::class, [
@@ -121,8 +125,8 @@ test('get-questionnaire returns the questions and saved answers', function () {
 });
 
 test('list-questionnaires lists the project questionnaires and filters by status', function () {
-    Questionnaire::factory()->for($this->project)->create(['title' => 'Piszkozat egy']);
-    Questionnaire::factory()->for($this->project)->sent()->create(['title' => 'Kiküldött egy']);
+    Questionnaire::factory()->forProject($this->project)->create(['title' => 'Piszkozat egy']);
+    Questionnaire::factory()->forProject($this->project)->sent()->create(['title' => 'Kiküldött egy']);
 
     QuestionnaireServer::tool(ListQuestionnairesTool::class, [])
         ->assertOk()

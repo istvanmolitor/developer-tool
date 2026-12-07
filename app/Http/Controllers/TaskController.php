@@ -12,6 +12,7 @@ use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Models\Attachment;
 use App\Models\Project;
+use App\Models\Questionnaire;
 use App\Models\Task;
 use App\Models\TaskComment;
 use App\Models\TaskLink;
@@ -175,6 +176,19 @@ class TaskController extends Controller
                 ],
                 TaskLinkType::cases(),
             ),
+            'questionnaires' => $task->questionnaires()
+                ->with('recipientMailAddress:id,mail')
+                ->withCount('questions')
+                ->orderByDesc('questionnaires.id')
+                ->get()
+                ->map(fn (Questionnaire $questionnaire): array => [
+                    'id' => $questionnaire->id,
+                    'title' => $questionnaire->title,
+                    'status' => $questionnaire->status->value,
+                    'status_label' => $questionnaire->status->label(),
+                    'recipient_email' => $questionnaire->recipientEmail(),
+                    'questions_count' => $questionnaire->questions_count,
+                ]),
         ]);
     }
 

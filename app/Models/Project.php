@@ -139,13 +139,14 @@ class Project extends Model
     }
 
     /**
-     * Questionnaires an agent created for this project to collect answers.
+     * Questionnaires an agent created for this project to collect answers, reached
+     * through the agent contexts that run in the project.
      *
-     * @return HasMany<Questionnaire, $this>
+     * @return HasManyThrough<Questionnaire, AgentContext, $this>
      */
-    public function questionnaires(): HasMany
+    public function questionnaires(): HasManyThrough
     {
-        return $this->hasMany(Questionnaire::class);
+        return $this->hasManyThrough(Questionnaire::class, AgentContext::class, 'project_id', 'agent_context_id', 'id', 'id');
     }
 
     /**

@@ -26,7 +26,7 @@ class GetQuestionnaireTool extends LoggedTool
 
         $projectId = QuestionnaireServer::currentProjectId();
 
-        if ($questionnaire === null || $projectId === null || $questionnaire->project_id !== $projectId) {
+        if ($questionnaire === null || $projectId === null || $questionnaire->agentContext?->project_id !== $projectId) {
             return Response::error("Nincs {$validated['questionnaire_id']} azonosítójú kérdőív a projektedben.");
         }
 

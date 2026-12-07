@@ -3,6 +3,9 @@
 namespace Database\Factories;
 
 use App\Enums\QuestionnaireStatus;
+use App\Models\Agent;
+use App\Models\AgentContext;
+use App\Models\MailAddress;
 use App\Models\Project;
 use App\Models\Questionnaire;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,15 +24,51 @@ class QuestionnaireFactory extends Factory
     public function definition(): array
     {
         return [
-            'project_id' => Project::factory(),
-            'created_by_agent_id' => null,
-            'recipient_user_id' => null,
-            'recipient_email' => $this->faker->safeEmail(),
+            'agent_context_id' => AgentContext::factory(),
+            'recipient_mail_address_id' => MailAddress::factory(),
             'title' => $this->faker->sentence(4),
             'description' => $this->faker->optional()->paragraph(),
             'token' => Str::random(64),
             'status' => QuestionnaireStatus::Draft,
         ];
+    }
+
+    /**
+     * Anchor the questionnaire to a context in the given project (optionally as a
+     * given sending agent), so its project and agent resolve through the context.
+     */
+    public function forProject(Project $project, ?Agent $agent = null): static
+    {
+        return $this->state(fn (): array => [
+            'agent_context_id' => AgentContext::factory()->state([
+                'project_id' => $project->id,
+                'agent_id' => $agent?->id,
+            ]),
+        ]);
+    }
+
+    /**
+     * Send the questionnaire as the given agent (a fresh context in its project).
+     */
+    public function fromAgent(Agent $agent): static
+    {
+        return $this->state(fn (): array => [
+            'agent_context_id' => AgentContext::factory()->state([
+                'agent_id' => $agent->id,
+            ]),
+        ]);
+    }
+
+    /**
+     * Address the questionnaire to a specific e-mail (recorded as a mail address).
+     */
+    public function recipient(string $email): static
+    {
+        return $this->state(fn (): array => [
+            'recipient_mail_address_id' => MailAddress::factory()->state([
+                'mail' => Str::lower($email),
+            ]),
+        ]);
     }
 
     public function sent(): static

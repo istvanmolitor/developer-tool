@@ -31,7 +31,7 @@ class SendQuestionnaireTool extends LoggedTool
 
         $projectId = QuestionnaireServer::currentProjectId();
 
-        if ($questionnaire === null || $projectId === null || $questionnaire->project_id !== $projectId) {
+        if ($questionnaire === null || $projectId === null || $questionnaire->agentContext?->project_id !== $projectId) {
             return Response::error("Nincs {$validated['questionnaire_id']} azonosítójú kérdőív a projektedben.");
         }
 
@@ -42,7 +42,7 @@ class SendQuestionnaireTool extends LoggedTool
         }
 
         return Response::json([
-            'message' => "A kérdőív kiküldve a(z) {$questionnaire->recipient_email} címre.",
+            'message' => "A kérdőív kiküldve a(z) {$questionnaire->recipientEmail()} címre.",
             'questionnaire' => $questionnaire->toDisplayArray(),
         ]);
     }

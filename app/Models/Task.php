@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * @property int $id
@@ -167,6 +168,17 @@ class Task extends Model implements Searchable
     public function agentContexts(): HasMany
     {
         return $this->hasMany(AgentContext::class);
+    }
+
+    /**
+     * Questionnaires an agent raised while working this task, reached through the
+     * task's agent contexts — the questions asked about this task, and their answers.
+     *
+     * @return HasManyThrough<Questionnaire, AgentContext, $this>
+     */
+    public function questionnaires(): HasManyThrough
+    {
+        return $this->hasManyThrough(Questionnaire::class, AgentContext::class, 'task_id', 'agent_context_id', 'id', 'id');
     }
 
     /**

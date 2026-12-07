@@ -21,15 +21,15 @@ class QuestionnaireController extends Controller
     public function index(): Response
     {
         $questionnaires = Questionnaire::query()
-            ->with('project:id,name')
+            ->with(['agentContext.project:id,name', 'recipientMailAddress:id,mail'])
             ->withCount('questions')
             ->latest()
             ->get()
             ->map(fn (Questionnaire $questionnaire): array => [
                 'id' => $questionnaire->id,
                 'title' => $questionnaire->title,
-                'project' => $questionnaire->project->name,
-                'recipient_email' => $questionnaire->recipient_email,
+                'project' => $questionnaire->project()?->name,
+                'recipient_email' => $questionnaire->recipientEmail(),
                 'status' => $questionnaire->status->value,
                 'status_label' => $questionnaire->status->label(),
                 'questions_count' => $questionnaire->questions_count,
@@ -49,17 +49,23 @@ class QuestionnaireController extends Controller
     {
         $questionnaire->load([
             'questions',
-            'project:id,name',
-            'createdByAgent:id,name',
-            'recipientUser:id,name,email',
+            'agentContext.project:id,name',
+            'agentContext.agent:id,name',
+            'agentContext.task:id,title',
+            'recipientMailAddress',
             'approvedByUser:id,name',
         ]);
 
+        $task = $questionnaire->task();
+
         return Inertia::render('Questionnaires/Show', [
             'questionnaire' => array_merge($questionnaire->toDisplayArray(), [
-                'sending_agent' => $questionnaire->createdByAgent?->name,
-                'recipient_name' => $questionnaire->recipientUser?->name,
+                'sending_agent' => $questionnaire->sendingAgent()?->name,
+                'recipient_name' => $questionnaire->recipientUser()?->name,
                 'approved_by' => $questionnaire->approvedByUser?->name,
+                'context_id' => $questionnaire->agent_context_id,
+                'task_id' => $task?->id,
+                'task_title' => $task?->title,
             ]),
             'canApprove' => $questionnaire->status->isApprovable(),
         ]);
@@ -78,7 +84,7 @@ class QuestionnaireController extends Controller
             return back();
         }
 
-        $this->toast("A kérdőív linkje újraküldve a(z) {$questionnaire->recipient_email} címre.");
+        $this->toast("A kérdőív linkje újraküldve a(z) {$questionnaire->recipientEmail()} címre.");
 
         return back();
     }

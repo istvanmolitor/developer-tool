@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil, Play, ScrollText, Zap } from "@lucide/vue";
 import AgentAvatar from "@/components/AgentAvatar.vue";
 import Heading from "@/components/Heading.vue";
 import MarkdownMessage from "@/components/MarkdownMessage.vue";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -16,6 +16,7 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import projects from "@/routes/projects";
+import questionnaireRoutes from "@/routes/questionnaires";
 import TaskChangeList from "../TaskChanges/TaskChangeList.vue";
 import type { TaskChangeEntry } from "../TaskChanges/TaskChangeList.vue";
 import TaskAttachments from "./TaskAttachments.vue";
@@ -48,6 +49,15 @@ type Task = {
     creator: Creator;
 };
 
+type QuestionnaireRow = {
+    id: number;
+    title: string;
+    status: string;
+    status_label: string;
+    recipient_email: string | null;
+    questions_count: number;
+};
+
 const props = defineProps<{
     project: Project;
     task: Task;
@@ -57,6 +67,7 @@ const props = defineProps<{
     attachments: TaskAttachment[];
     links: TaskLinksData;
     link_types: { value: string; label: string }[];
+    questionnaires: QuestionnaireRow[];
 }>();
 
 defineOptions({
@@ -95,6 +106,21 @@ function priorityVariant(
     if (priority === "high") return "destructive";
     if (priority === "medium") return "default";
     return "outline";
+}
+
+function questionnaireStatusVariant(
+    status: string,
+): BadgeVariants["variant"] {
+    switch (status) {
+        case "sent":
+            return "todo";
+        case "answered":
+            return "review";
+        case "approved":
+            return "done";
+        default:
+            return "secondary";
+    }
 }
 
 function formatDate(value: string | null): string {
@@ -287,6 +313,49 @@ function run(): void {
                         :project-name="project.name"
                         :task-id="task.id"
                     />
+                </section>
+
+                <section
+                    v-if="questionnaires.length > 0"
+                    class="flex flex-col gap-3"
+                >
+                    <h2 class="text-lg font-semibold">Kérdőívek</h2>
+                    <Link
+                        v-for="questionnaire in questionnaires"
+                        :key="questionnaire.id"
+                        :href="questionnaireRoutes.show(questionnaire.id).url"
+                        class="block"
+                    >
+                        <Card class="transition-colors hover:border-primary/50">
+                            <CardContent class="flex flex-col gap-1 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="truncate text-sm font-medium">{{
+                                        questionnaire.title
+                                    }}</span>
+                                    <Badge
+                                        :variant="
+                                            questionnaireStatusVariant(
+                                                questionnaire.status,
+                                            )
+                                        "
+                                    >
+                                        {{ questionnaire.status_label }}
+                                    </Badge>
+                                </div>
+                                <p
+                                    class="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground"
+                                >
+                                    <span v-if="questionnaire.recipient_email">{{
+                                        questionnaire.recipient_email
+                                    }}</span>
+                                    <span
+                                        >{{ questionnaire.questions_count }}
+                                        kérdés</span
+                                    >
+                                </p>
+                            </CardContent>
+                        </Card>
+                    </Link>
                 </section>
 
                 <Dialog>

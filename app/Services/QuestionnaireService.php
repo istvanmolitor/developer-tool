@@ -4,12 +4,12 @@ namespace App\Services;
 
 use App\Enums\QuestionnaireStatus;
 use App\Enums\QuestionType;
-use App\Models\Agent;
+use App\Models\AgentContext;
 use App\Models\Mailbox;
-use App\Models\Project;
 use App\Models\Questionnaire;
 use App\Models\QuestionnaireQuestion;
 use App\Models\User;
+use App\Repositories\Contracts\MailAddressRepository;
 use App\Repositories\Contracts\PromptRepository;
 use App\Repositories\Contracts\QuestionnaireRepository;
 use Illuminate\Support\Facades\DB;
@@ -37,37 +37,41 @@ class QuestionnaireService
         private ClaudePromptRunner $runner,
         private MailboxService $mailboxes,
         private PromptRepository $prompts,
+        private MailAddressRepository $mailAddresses,
     ) {}
 
     /**
-     * Create a draft questionnaire under the project with its questions.
+     * Create a draft questionnaire in the given agent context with its questions.
      *
-     * When the recipient e-mail belongs to a known user, the questionnaire is
-     * bound to that user and its form will require login; otherwise it is an
-     * external recipient reached through the token link alone.
+     * The context is the anchor: the project, the sending agent and the task (if
+     * any) are read from it on demand. Whether the recipient is a known user — who
+     * must then log in to fill the form in — is resolved from the address later.
      *
      * @param  array<string, mixed>  $attributes  recipient_email, title, description
      * @param  list<array<string, mixed>>  $questions  each: label, type?, options?, required?
      */
-    public function create(Project $project, ?Agent $agent, array $attributes, array $questions): Questionnaire
+    public function create(AgentContext $context, array $attributes, array $questions): Questionnaire
     {
-        return DB::transaction(function () use ($project, $agent, $attributes, $questions): Questionnaire {
-            $email = Str::lower(trim((string) $attributes['recipient_email']));
-            $recipient = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        return DB::transaction(function () use ($context, $attributes, $questions): Questionnaire {
+            $address = $this->mailAddresses->remember((string) $attributes['recipient_email']);
 
-            // project_id, token and status are guarded, so they are set directly.
-            $questionnaire = $project->questionnaires()->make([
-                'created_by_agent_id' => $agent?->id,
-                'recipient_user_id' => $recipient?->id,
-                'recipient_email' => $email,
+            if ($address === null) {
+                throw new RuntimeException('A kérdőívhez érvényes címzett e-mail cím kell.');
+            }
+
+            // Context, recipient, token and status are guarded, so they are set directly.
+            $questionnaire = new Questionnaire([
                 'title' => $attributes['title'],
                 'description' => $attributes['description'] ?? null,
             ]);
+            $questionnaire->agent_context_id = $context->id;
+            $questionnaire->recipient_mail_address_id = $address->id;
             $questionnaire->token = $this->uniqueToken();
             $questionnaire->status = QuestionnaireStatus::Draft;
 
             $questionnaire = $this->questionnaires->save($questionnaire);
-            $questionnaire->setRelation('project', $project);
+            $questionnaire->setRelation('agentContext', $context);
+            $questionnaire->setRelation('recipientMailAddress', $address);
 
             foreach ($questions as $index => $question) {
                 $questionnaire->questions()->create([
@@ -142,7 +146,7 @@ class QuestionnaireService
         $link = route('questionnaire.fill', $questionnaire->token);
         $body = $this->invitationBody($questionnaire, $link);
 
-        $this->mailboxes->send($mailbox, $questionnaire->recipient_email, $questionnaire->title, $body);
+        $this->mailboxes->send($mailbox, (string) $questionnaire->recipientEmail(), $questionnaire->title, $body);
     }
 
     /**
@@ -199,15 +203,16 @@ class QuestionnaireService
             throw new RuntimeException('Ez a kérdőív jelenleg nem hagyható jóvá.');
         }
 
-        $agent = $questionnaire->createdByAgent;
-        $project = $questionnaire->project;
+        $context = $questionnaire->agentContext;
 
-        if ($agent === null) {
+        if ($context === null || $context->agent === null) {
             throw new RuntimeException('A kérdőívhez nincs küldő agent, ezért nem adható át.');
         }
 
-        return DB::transaction(function () use ($questionnaire, $approver, $agent, $project): Questionnaire {
-            $run = $this->runner->queueAgent($project, $agent, $this->agentPrompt($questionnaire), $approver);
+        return DB::transaction(function () use ($questionnaire, $approver, $context): Questionnaire {
+            // Hand the answers back in the context the questionnaire was asked from,
+            // so the agent carries on the same conversation (and task, if any).
+            $run = $this->runner->queueInContext($context, $this->agentPrompt($questionnaire));
 
             $questionnaire->forceFill([
                 'status' => QuestionnaireStatus::Approved,
@@ -229,8 +234,8 @@ class QuestionnaireService
         return $this->prompts->bySlugOrFail(self::PROMPT_SLUG)->render([
             'questionnaire_id' => $questionnaire->id,
             'title' => $questionnaire->title,
-            'project_name' => $questionnaire->project->name,
-            'recipient' => $questionnaire->recipient_email,
+            'project_name' => (string) $questionnaire->project()?->name,
+            'recipient' => (string) $questionnaire->recipientEmail(),
             'answers' => $this->answersBlock($questionnaire),
         ]);
     }
@@ -267,7 +272,7 @@ class QuestionnaireService
         $lines[] = 'A kérdőív az alábbi linken érhető el:';
         $lines[] = $link;
 
-        if ($questionnaire->recipient_user_id !== null) {
+        if ($questionnaire->requiresLogin()) {
             $lines[] = '';
             $lines[] = 'A kitöltéshez be kell jelentkezned.';
         }
@@ -282,7 +287,7 @@ class QuestionnaireService
      */
     private function resolveMailbox(Questionnaire $questionnaire): Mailbox
     {
-        $agent = $questionnaire->createdByAgent;
+        $agent = $questionnaire->sendingAgent();
 
         $mailbox = $agent?->mailboxes()->first();
 

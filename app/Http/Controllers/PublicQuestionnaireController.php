@@ -112,7 +112,9 @@ class PublicQuestionnaireController extends Controller
      */
     private function guardRecipient(Questionnaire $questionnaire): ?RedirectResponse
     {
-        if ($questionnaire->recipient_user_id === null) {
+        $recipient = $questionnaire->recipientUser();
+
+        if ($recipient === null) {
             return null;
         }
 
@@ -120,7 +122,7 @@ class PublicQuestionnaireController extends Controller
             return redirect()->guest(route('login'));
         }
 
-        abort_unless(auth()->id() === $questionnaire->recipient_user_id, HttpResponse::HTTP_FORBIDDEN, 'Ez a kérdőív nem neked szól.');
+        abort_unless(auth()->id() === $recipient->id, HttpResponse::HTTP_FORBIDDEN, 'Ez a kérdőív nem neked szól.');
 
         return null;
     }

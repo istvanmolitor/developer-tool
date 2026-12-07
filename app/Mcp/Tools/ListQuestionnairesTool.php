@@ -45,7 +45,7 @@ class ListQuestionnairesTool extends LoggedTool
                 ->map(fn (Questionnaire $questionnaire): array => [
                     'id' => $questionnaire->id,
                     'title' => $questionnaire->title,
-                    'recipient_email' => $questionnaire->recipient_email,
+                    'recipient_email' => $questionnaire->recipientEmail(),
                     'status' => $questionnaire->status->value,
                     'status_label' => $questionnaire->status->label(),
                     'questions_count' => $questionnaire->questions_count,

@@ -10,18 +10,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * A questionnaire an agent sends to a recipient to collect structured answers it
  * needs before it can carry on. The recipient fills it in and submits the
  * answers (which do nothing on their own); once an internal user approves them,
- * the sending agent is handed the answers in a new run.
+ * the sending agent is handed the answers in a new run of the same context.
+ *
+ * It hangs off the agent context it was created in — the single anchor that gives
+ * its project, its sending agent and (when the run works a task) its task — and
+ * off a {@see MailAddress} for the recipient. Neither the project, the agent, the
+ * recipient e-mail nor "is the recipient a known user" is stored again here.
  *
  * @property int $id
- * @property int $project_id
- * @property int|null $created_by_agent_id
- * @property int|null $recipient_user_id
- * @property string $recipient_email
+ * @property int $agent_context_id
+ * @property int $recipient_mail_address_id
  * @property string $title
  * @property string|null $description
  * @property string $token
@@ -33,9 +37,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $approved_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read Project $project
- * @property-read Agent|null $createdByAgent
- * @property-read User|null $recipientUser
+ * @property-read AgentContext|null $agentContext
+ * @property-read MailAddress|null $recipientMailAddress
  * @property-read User|null $approvedByUser
  * @property-read PromptRun|null $promptRun
  * @property-read Collection<int, QuestionnaireQuestion> $questions
@@ -46,12 +49,17 @@ class Questionnaire extends Model
     use HasFactory;
 
     protected $fillable = [
-        'created_by_agent_id',
-        'recipient_user_id',
-        'recipient_email',
         'title',
         'description',
     ];
+
+    /**
+     * Memoized recipient-user lookup: resolved once from the address, since the
+     * guard and the review page both ask for it.
+     */
+    private ?User $recipientUser = null;
+
+    private bool $recipientUserResolved = false;
 
     /**
      * @return array<string, string>
@@ -67,33 +75,24 @@ class Questionnaire extends Model
     }
 
     /**
-     * The project this questionnaire belongs to.
+     * The agent context the questionnaire was created in: its project, sending
+     * agent and (when it works a task) its task are all reached through this.
      *
-     * @return BelongsTo<Project, $this>
+     * @return BelongsTo<AgentContext, $this>
      */
-    public function project(): BelongsTo
+    public function agentContext(): BelongsTo
     {
-        return $this->belongsTo(Project::class);
+        return $this->belongsTo(AgentContext::class);
     }
 
     /**
-     * The agent that created and sent the questionnaire, if any.
+     * The recipient's e-mail address.
      *
-     * @return BelongsTo<Agent, $this>
+     * @return BelongsTo<MailAddress, $this>
      */
-    public function createdByAgent(): BelongsTo
+    public function recipientMailAddress(): BelongsTo
     {
-        return $this->belongsTo(Agent::class, 'created_by_agent_id');
-    }
-
-    /**
-     * The recipient when it is a known user (who must log in to fill it in).
-     *
-     * @return BelongsTo<User, $this>
-     */
-    public function recipientUser(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'recipient_user_id');
+        return $this->belongsTo(MailAddress::class, 'recipient_mail_address_id');
     }
 
     /**
@@ -127,6 +126,66 @@ class Questionnaire extends Model
     }
 
     /**
+     * The project the questionnaire belongs to, through its context (null once the
+     * context's project has been deleted).
+     */
+    public function project(): ?Project
+    {
+        return $this->agentContext?->project;
+    }
+
+    /**
+     * The agent that created and sent the questionnaire, through its context.
+     */
+    public function sendingAgent(): ?Agent
+    {
+        return $this->agentContext?->agent;
+    }
+
+    /**
+     * The task the questionnaire belongs to, when its context works one.
+     */
+    public function task(): ?Task
+    {
+        return $this->agentContext?->task;
+    }
+
+    /**
+     * The recipient's e-mail address.
+     */
+    public function recipientEmail(): ?string
+    {
+        return $this->recipientMailAddress?->mail;
+    }
+
+    /**
+     * The recipient as a known user, when a user exists with that e-mail address
+     * (who must then log in to fill the form in). Resolved once and memoized.
+     */
+    public function recipientUser(): ?User
+    {
+        if (! $this->recipientUserResolved) {
+            $email = $this->recipientEmail();
+
+            $this->recipientUser = $email === null
+                ? null
+                : User::query()->whereRaw('LOWER(email) = ?', [Str::lower($email)])->first();
+
+            $this->recipientUserResolved = true;
+        }
+
+        return $this->recipientUser;
+    }
+
+    /**
+     * Whether filling the form in requires login — i.e. the recipient is a known user.
+     */
+    public function requiresLogin(): bool
+    {
+        return $this->recipientUser() !== null;
+    }
+
+    /**
      * Display-ready shape for the frontend and MCP responses. The questions
      * relation should be eager loaded; answers are only meaningful once set.
      *
@@ -136,11 +195,11 @@ class Questionnaire extends Model
     {
         return [
             'id' => $this->id,
-            'project' => $this->project->name ?? null,
+            'project' => $this->project()?->name,
             'title' => $this->title,
             'description' => $this->description,
-            'recipient_email' => $this->recipient_email,
-            'requires_login' => $this->recipient_user_id !== null,
+            'recipient_email' => $this->recipientEmail(),
+            'requires_login' => $this->requiresLogin(),
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'prompt_run_id' => $this->prompt_run_id,
