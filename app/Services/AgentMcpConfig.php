@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mcp\Servers\MailServer;
 use App\Mcp\Servers\MessageServer;
+use App\Mcp\Servers\QuestionnaireServer;
 use App\Mcp\Servers\TaskServer;
 use App\Models\Agent;
 use App\Models\PromptRun;
@@ -44,7 +45,7 @@ final class AgentMcpConfig
      *
      * @var list<string>
      */
-    private const OPT_IN_SERVERS = ['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'projects'];
+    private const OPT_IN_SERVERS = ['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'questionnaires', 'projects'];
 
     /**
      * The servers that read the run's id for their own behaviour — task and
@@ -61,6 +62,7 @@ final class AgentMcpConfig
     private const RUN_BOUND_SERVERS = [
         'tasks' => TaskServer::PROMPT_RUN_ENV,
         'messages' => MessageServer::PROMPT_RUN_ENV,
+        'questionnaires' => QuestionnaireServer::PROMPT_RUN_ENV,
     ];
 
     /**
@@ -77,12 +79,13 @@ final class AgentMcpConfig
      * The `mcpServers` map for `--mcp-config`, empty when the agent gets none.
      *
      * Every server is opt-in: the agent's tools list has to carry an
-     * `mcp__<server>__*` entry for it (see {@see OPT_IN_SERVERS}). The `tasks` and
-     * `messages` servers are additionally bound to the run, so the task changes and
-     * the messages the agent makes are attributed to it. The one server the tools
-     * list does not decide is `mail`: the agent's mailboxes do. An agent a mailbox
-     * is assigned to gets it (bound to the run), because that assignment is what
-     * says it answers that mailbox's mail — see {@see hasMailbox()}.
+     * `mcp__<server>__*` entry for it (see {@see OPT_IN_SERVERS}). The `tasks`,
+     * `messages` and `questionnaires` servers are additionally bound to the run, so
+     * the task changes, the messages and the questionnaires the agent makes are
+     * attributed to it. The one server the tools list does not decide is `mail`:
+     * the agent's mailboxes do. An agent a mailbox is assigned to gets it (bound to
+     * the run), because that assignment is what says it answers that mailbox's mail
+     * — see {@see hasMailbox()}.
      *
      * @return array<string, array{command: string, args: list<string>, env?: array<string, string>}>
      */
@@ -132,7 +135,8 @@ final class AgentMcpConfig
 
     /**
      * Whether the server reads the run's id for its own behaviour (attribution,
-     * search scoping): the tasks and messages servers, and the mail server.
+     * search scoping): the tasks, messages and questionnaires servers, and the mail
+     * server.
      */
     private function isRunBound(string $server): bool
     {

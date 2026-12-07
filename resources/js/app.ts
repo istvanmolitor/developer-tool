@@ -13,6 +13,10 @@ void createInertiaApp({
         switch (true) {
             case name === 'Welcome':
                 return null;
+            // The public questionnaire fill-in form is reached by recipients
+            // outside the app, so it stands on its own without the app shell.
+            case name.startsWith('Questionnaires/Public/'):
+                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):

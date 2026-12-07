@@ -63,6 +63,8 @@ class PromptSeeder extends Seeder
                 'prompt' => <<<'TXT'
 
                     Ha ezt a feladatot most lezárod (`closed`) és e-mailből érkezett igényből született — a leírásában ott a megrendelő neve és e-mail címe —, a lezárás után a `send-email` eszközzel számolj be neki az eredményről: mi készült el, hol érhető el, mik a lényegi megállapítások, és miben várunk döntést. Ez az eszköz rendelkezésedre áll, mert postafiók van hozzád rendelve; nem ugyanaz, mint a `reply-email`, és nincs egyszeri korlátja.
+
+                    Ha a feladat elvégzéséhez kérdéseid vannak az érintettekhez (pontosítás, hiányzó adat, döntés kell), ne szabad szöveges levélben kérdezd: a `create-questionnaire` eszközzel hozz létre egy kérdőívet a kérdésekkel, és a `send-questionnaire` eszközzel küldd ki a címzettnek. A jóváhagyott válaszok egy új futásban hozzád visszaérkeznek, és onnan dolgozhatsz tovább.
                     TXT,
             ],
             'incoming-email' => [
@@ -83,6 +85,8 @@ class PromptSeeder extends Seeder
 
                     Ha a feladónak válaszolni kell, a `reply-email` eszközzel tedd meg (incoming_email_id: {{ incoming_email_id }}). A válasz a(z) {{ mailbox_email }} címről megy ki. Levelenként csak egyszer válaszolhatsz, ezért előbb végezd el a teendőket. A munka eredményéről később, a feladat lezárásakor a `send-email` eszközzel tudsz új levélben beszámolni a feladónak.
 
+                    Ha a feladatod elvégzéséhez KÉRDÉSEID vannak a feladóhoz vagy egy érintetthez (pontosítás, hiányzó adat, döntés kell), NE szabad szöveges e-mailben kérdezd meg: hozz létre egy kérdőívet a `create-questionnaire` eszközzel (a kérdésekkel és a címzett e-mail címével), majd küldd ki a `send-questionnaire` eszközzel. A címzett kitölti, egy belső felhasználó jóváhagyja, és a válaszok egy új futásban hozzád visszaérkeznek — onnan tudsz tovább dolgozni. Így strukturáltan, nyomon követhetően kapod meg a válaszokat.
+
                     Ha a levélből feladat születik, a leírásában rögzítsd a megrendelőt is („Megrendelő: {{ from }}”), hogy a lezárásakor tudd, kinek kell megírni az eredményt.
                     {{ attachments }}
 
@@ -100,6 +104,20 @@ class PromptSeeder extends Seeder
 
                     Csatolmányok (a fájlok ezeken az útvonalakon olvashatók). Ha a levélből feladat születik, a `#` utáni azonosítókat add át a `create-task` `attachment_ids` mezőjében, hogy a fájlok a feladathoz is hozzá legyenek kötve:
                     {{ attachment_list }}
+                    TXT,
+            ],
+            'questionnaire-answers' => [
+                'name' => 'Kérdőív válaszainak átadása az agentnek',
+                'description' => 'Ezt kapja a kérdőívet kiküldő agent, amikor a válaszokat jóváhagyják '
+                    .'(App\Services\QuestionnaireService::approve). Helyőrzők: {{ questionnaire_id }}, {{ title }}, '
+                    .'{{ project_name }}, {{ recipient }}, {{ answers }} (kérdés–válasz párok, soronként).',
+                'prompt' => <<<'TXT'
+                    Megérkeztek és jóvá lettek hagyva a(z) „{{ title }}” kérdőív válaszai a(z) „{{ project_name }}” projektben (kérdőív azonosító: {{ questionnaire_id }}, címzett: {{ recipient }}).
+
+                    A kérdésekre adott válaszok:
+                    {{ answers }}
+
+                    Ezek alapján folytasd a munkádat, amiért a kérdőívet kiküldted. A kérdőív teljes részleteit a `get-questionnaire` eszközzel kérdezheted le (questionnaire_id: {{ questionnaire_id }}).
                     TXT,
             ],
             'agent-kickoff' => [

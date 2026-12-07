@@ -8,6 +8,7 @@ use App\Mcp\Servers\DocumentServer;
 use App\Mcp\Servers\MailServer;
 use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\ProjectServer;
+use App\Mcp\Servers\QuestionnaireServer;
 use App\Mcp\Servers\ScheduledTaskServer;
 use App\Mcp\Servers\TaskServer;
 use Laravel\Mcp\Server;
@@ -134,6 +135,11 @@ class AgentToolService
             'label' => 'Csatolmányok',
             'description' => 'Csatolt fájlok tárolása és feladatokhoz kötése.',
             'server' => AttachmentServer::class,
+        ],
+        'questionnaires' => [
+            'label' => 'Kérdőívek',
+            'description' => 'Kérdőív létrehozása és kiküldése egy címzettnek, a válaszok begyűjtéséhez. (A kiküldéshez postafiók is kell az agenthez.)',
+            'server' => QuestionnaireServer::class,
         ],
         'projects' => [
             'label' => 'Projektek',

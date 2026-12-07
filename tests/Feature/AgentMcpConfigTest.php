@@ -82,11 +82,24 @@ test('every server carries the run id for logging; only the run-bound ones carry
     ]);
 });
 
-test('an agent with no tools list at all gets every server', function () {
+test('an agent with no tools list at all gets every opt-in server', function () {
     $agent = Agent::factory()->create(['tools' => null]);
 
     expect(array_keys((new AgentMcpConfig($agent, runFor($agent)))->servers()))
-        ->toBe(['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'projects']);
+        ->toBe(['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'questionnaires', 'projects']);
+});
+
+test('an agent allowed questionnaire tools gets the questionnaires server bound to the run', function () {
+    $agent = Agent::factory()->create(['tools' => ['Read', 'mcp__questionnaires__create-questionnaire']]);
+    $run = runFor($agent);
+
+    $servers = (new AgentMcpConfig($agent, $run))->servers();
+
+    expect(array_keys($servers))->toContain('questionnaires');
+    expect($servers['questionnaires']['env'])->toBe([
+        'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => (string) $run->id,
+        'DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id,
+    ]);
 });
 
 test('an agent a mailbox is assigned to gets the mail server and the reply tool whatever its tools list', function () {

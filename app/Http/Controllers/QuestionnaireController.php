@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Questionnaire;
+use App\Services\QuestionnaireService;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
+use RuntimeException;
+
+/**
+ * The internal side of questionnaires: review the answers a recipient submitted
+ * and approve them, which hands them to the sending agent in a new run.
+ */
+class QuestionnaireController extends Controller
+{
+    /**
+     * Every questionnaire, newest first, with the ones awaiting approval surfaced.
+     */
+    public function index(): Response
+    {
+        $questionnaires = Questionnaire::query()
+            ->with('project:id,name')
+            ->withCount('questions')
+            ->latest()
+            ->get()
+            ->map(fn (Questionnaire $questionnaire): array => [
+                'id' => $questionnaire->id,
+                'title' => $questionnaire->title,
+                'project' => $questionnaire->project->name,
+                'recipient_email' => $questionnaire->recipient_email,
+                'status' => $questionnaire->status->value,
+                'status_label' => $questionnaire->status->label(),
+                'questions_count' => $questionnaire->questions_count,
+                'created_at' => $questionnaire->created_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Questionnaires/Index', [
+            'questionnaires' => $questionnaires,
+        ]);
+    }
+
+    /**
+     * Review a single questionnaire: its questions, the submitted answers and who
+     * is involved. The approve button shows when it is awaiting approval.
+     */
+    public function show(Questionnaire $questionnaire): Response
+    {
+        $questionnaire->load([
+            'questions',
+            'project:id,name',
+            'createdByAgent:id,name',
+            'recipientUser:id,name,email',
+            'approvedByUser:id,name',
+        ]);
+
+        return Inertia::render('Questionnaires/Show', [
+            'questionnaire' => array_merge($questionnaire->toDisplayArray(), [
+                'sending_agent' => $questionnaire->createdByAgent?->name,
+                'recipient_name' => $questionnaire->recipientUser?->name,
+                'approved_by' => $questionnaire->approvedByUser?->name,
+            ]),
+            'canApprove' => $questionnaire->status->isApprovable(),
+        ]);
+    }
+
+    /**
+     * Re-send the fill-in link to the recipient.
+     */
+    public function resend(Questionnaire $questionnaire, QuestionnaireService $questionnaires): RedirectResponse
+    {
+        try {
+            $questionnaires->resend($questionnaire);
+        } catch (RuntimeException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return back();
+        }
+
+        $this->toast("A kérdőív linkje újraküldve a(z) {$questionnaire->recipient_email} címre.");
+
+        return back();
+    }
+
+    /**
+     * Approve the answers and hand them to the sending agent in a new run.
+     */
+    public function approve(Questionnaire $questionnaire, QuestionnaireService $questionnaires): RedirectResponse
+    {
+        try {
+            $questionnaire = $questionnaires->approve($questionnaire, auth()->user());
+        } catch (RuntimeException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return back();
+        }
+
+        $this->toast("Jóváhagyva. A küldő agent elindult a válaszokkal (futás #{$questionnaire->prompt_run_id}).");
+
+        return redirect()->route('questionnaires.show', $questionnaire);
+    }
+}

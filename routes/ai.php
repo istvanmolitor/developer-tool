@@ -6,6 +6,7 @@ use App\Mcp\Servers\DocumentServer;
 use App\Mcp\Servers\MailServer;
 use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\ProjectServer;
+use App\Mcp\Servers\QuestionnaireServer;
 use App\Mcp\Servers\ScheduledTaskServer;
 use App\Mcp\Servers\TaskServer;
 use Laravel\Mcp\Facades\Mcp;
@@ -61,3 +62,11 @@ Mcp::local('docs', DocumentServer::class);
 // Registered for Claude Code in .mcp.json; given to a prompt run only when the
 // agent's tools opt into it (an `mcp__attachments__*` entry).
 Mcp::local('attachments', AttachmentServer::class);
+
+// Local (stdio) MCP server for questionnaires an agent sends to collect answers.
+// Start with:
+//   php artisan mcp:start questionnaires
+// Registered for Claude Code in .mcp.json; given to a prompt run — bound to that
+// run — when the agent's tools opt into it (an `mcp__questionnaires__*` entry),
+// so the created questionnaire is attributed to the run's agent and project.
+Mcp::local('questionnaires', QuestionnaireServer::class);

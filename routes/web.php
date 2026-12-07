@@ -15,6 +15,8 @@ use App\Http\Controllers\ProjectAttachmentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\PromptRunController;
+use App\Http\Controllers\PublicQuestionnaireController;
+use App\Http\Controllers\QuestionnaireController;
 use App\Http\Controllers\ScheduledTaskController;
 use App\Http\Controllers\ScheduledTaskRunController;
 use App\Http\Controllers\SearchController;
@@ -33,11 +35,26 @@ Route::get('/', function () {
         : redirect()->route('login');
 })->name('home');
 
+// Public questionnaire fill-in form, reached through the token link e-mailed to the
+// recipient. No auth middleware: an external recipient opens it with the token
+// alone; a questionnaire addressed to a known user is guarded in the controller
+// (it requires that user to be logged in).
+Route::get('q/{questionnaire:token}', [PublicQuestionnaireController::class, 'show'])->name('questionnaire.fill');
+Route::patch('q/{questionnaire:token}', [PublicQuestionnaireController::class, 'save'])->name('questionnaire.save');
+Route::post('q/{questionnaire:token}/submit', [PublicQuestionnaireController::class, 'submit'])->name('questionnaire.submit');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     // Every task across all projects: filterable, sortable, paginated.
     Route::get('tasks', [AllTasksController::class, 'index'])->name('tasks.index');
+
+    // Questionnaires an agent sent to collect answers: review the submitted
+    // answers and approve them (which hands them to the sending agent).
+    Route::get('questionnaires', [QuestionnaireController::class, 'index'])->name('questionnaires.index');
+    Route::get('questionnaires/{questionnaire}', [QuestionnaireController::class, 'show'])->name('questionnaires.show');
+    Route::post('questionnaires/{questionnaire}/resend', [QuestionnaireController::class, 'resend'])->name('questionnaires.resend');
+    Route::post('questionnaires/{questionnaire}/approve', [QuestionnaireController::class, 'approve'])->name('questionnaires.approve');
 
     // Feladatok végrehajtási sorrendben (egyelőre időrendben), lapozva.
     Route::get('tasks/queue', [TaskQueueController::class, 'index'])->name('tasks.queue');

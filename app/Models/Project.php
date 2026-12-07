@@ -139,6 +139,16 @@ class Project extends Model
     }
 
     /**
+     * Questionnaires an agent created for this project to collect answers.
+     *
+     * @return HasMany<Questionnaire, $this>
+     */
+    public function questionnaires(): HasMany
+    {
+        return $this->hasMany(Questionnaire::class);
+    }
+
+    /**
      * Use the project name in URLs so links stay human readable.
      */
     public function getRouteKeyName(): string

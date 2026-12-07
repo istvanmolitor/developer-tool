@@ -5,6 +5,7 @@ import {
     Bot,
     CalendarClock,
     ChartColumn,
+    ClipboardList,
     FolderKanban,
     LayoutGrid,
     ListTodo,
@@ -28,6 +29,7 @@ import { index as analysis } from '@/routes/analysis';
 import { edit as appSettings } from '@/routes/app-settings';
 import { dashboard } from '@/routes';
 import projects from '@/routes/projects';
+import questionnaires from '@/routes/questionnaires';
 import scheduledTasks from '@/routes/scheduled-tasks';
 import tasks from '@/routes/tasks';
 import documents from '@/routes/projects/documents';
@@ -53,6 +55,11 @@ const mainNavItems: NavItem[] = [
         title: 'Ütemezett feladatok',
         href: scheduledTasks.index(),
         icon: CalendarClock,
+    },
+    {
+        title: 'Kérdőívek',
+        href: questionnaires.index(),
+        icon: ClipboardList,
     },
     {
         title: 'Agentek',

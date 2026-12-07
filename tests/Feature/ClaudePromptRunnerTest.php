@@ -171,6 +171,28 @@ test('an agent with a mailbox gives the run the mail mcp server and the reply to
     });
 });
 
+test('an agent allowed questionnaire tools gives the run the questionnaires mcp server', function () {
+    Process::fake();
+    $agent = Agent::factory()->create(['tools' => ['Read', 'mcp__questionnaires__create-questionnaire']]);
+    $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id, 'agent_id' => $agent->id])->create();
+
+    app(ClaudePromptRunner::class)->run($run);
+
+    Process::assertRan(function ($process) use ($run) {
+        $command = $process->command;
+        $mcpConfig = json_decode($command[array_search('--mcp-config', $command, true) + 1], true);
+
+        return $mcpConfig['mcpServers']['questionnaires'] === [
+            'command' => 'php',
+            'args' => [base_path('artisan'), 'mcp:start', 'questionnaires'],
+            'env' => [
+                'DEVELOPER_TOOL_LOG_PROMPT_RUN_ID' => (string) $run->id,
+                'DEVELOPER_TOOL_PROMPT_RUN_ID' => (string) $run->id,
+            ],
+        ];
+    });
+});
+
 test('a run hands the model every tool it is allowed, with no deferred loading', function () {
     Process::fake();
     $agent = Agent::factory()->create(['tools' => ['Read', 'mcp__tasks__create-task']]);
