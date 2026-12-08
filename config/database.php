@@ -64,6 +64,30 @@ return [
             ]) : [],
         ],
 
+        /*
+         * Privileged, server-level connection (no default database) used ONLY by
+         * the control plane to create/drop the isolated `proj_*` database + user
+         * of each project it develops. The provisioner account has no access to
+         * the `laravel` database, so project agents can never reach it this way.
+         * See App\Services\ProjectDatabaseProvisioner.
+         */
+        'mysql_admin' => [
+            'driver' => 'mysql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'database' => null,
+            'username' => env('DB_PROVISIONER_USERNAME', 'root'),
+            'password' => env('DB_PROVISIONER_PASSWORD', ''),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'strict' => true,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

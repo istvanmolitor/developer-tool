@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ProjectProvisionStatus;
 use App\Jobs\ProvisionProject;
+use App\Services\ProjectDatabaseProvisioner;
 use App\Services\Search\SearchService;
 use Carbon\CarbonImmutable;
 use Database\Factories\ProjectFactory;
@@ -67,6 +68,14 @@ class Project extends Model
         // so their search documents are dropped in one go.
         static::deleted(function (Project $project): void {
             app(SearchService::class)->removeWhere('project_id', $project->id);
+
+            // Drop the project's dedicated, isolated database + user. A failure
+            // here must not leave the project record un-deleted.
+            try {
+                app(ProjectDatabaseProvisioner::class)->deprovision($project);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         });
 
         static::updating(function (Project $project): void {

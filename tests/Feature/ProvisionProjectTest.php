@@ -3,6 +3,7 @@
 use App\Enums\ProjectProvisionStatus;
 use App\Jobs\ProvisionProject;
 use App\Models\Project;
+use App\Services\ProjectDatabaseProvisioner;
 use App\Services\ProjectService;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
@@ -12,6 +13,14 @@ beforeEach(function () {
     mkdir($this->projectsPath, 0755, true);
 
     config(['developer-tool.projects_path' => $this->projectsPath]);
+
+    // Per-project database provisioning talks to a real MySQL server; stub it so
+    // these directory/clone tests have no external side effects.
+    $this->databases = Mockery::mock(ProjectDatabaseProvisioner::class);
+    $this->databases->shouldReceive('provision')->andReturn([
+        'database' => 'proj_test', 'username' => 'proj_test', 'password' => 'secret',
+        'host' => 'mysql', 'port' => '3306',
+    ]);
 });
 
 afterEach(function () {
@@ -26,7 +35,7 @@ test('provisioning a new folder creates the directory and marks it ready', funct
         'provision_status' => ProjectProvisionStatus::Pending,
     ]);
 
-    (new ProvisionProject($project))->handle(app(ProjectService::class));
+    (new ProvisionProject($project))->handle(app(ProjectService::class), $this->databases);
 
     expect(is_dir($this->projectsPath.'/gamma'))->toBeTrue()
         ->and($project->fresh()->provision_status)->toBe(ProjectProvisionStatus::Ready);
@@ -41,7 +50,7 @@ test('a git project is cloned with the url after -- and only the https/ssh trans
         'provision_status' => ProjectProvisionStatus::Pending,
     ]);
 
-    (new ProvisionProject($project))->handle(app(ProjectService::class));
+    (new ProvisionProject($project))->handle(app(ProjectService::class), $this->databases);
 
     Process::assertRan(fn (PendingProcess $process): bool => $process->command === [
         'git', 'clone', '--', 'https://github.com/acme/widget.git', $this->projectsPath.'/widget',
@@ -64,7 +73,7 @@ test('a failed clone marks the project as failed with the error', function () {
     // handle() lets the exception bubble so the queue marks the job failed;
     // failed() then records the state on the project.
     try {
-        $job->handle(app(ProjectService::class));
+        $job->handle(app(ProjectService::class), $this->databases);
     } catch (Throwable $exception) {
         $job->failed($exception);
     }
@@ -88,7 +97,7 @@ test('a disallowed git url is never passed to git and fails the project', functi
     $job = new ProvisionProject($project);
 
     try {
-        $job->handle(app(ProjectService::class));
+        $job->handle(app(ProjectService::class), $this->databases);
     } catch (Throwable $exception) {
         $job->failed($exception);
     }
@@ -114,7 +123,7 @@ test('provisioning refuses a path outside the projects directory', function (str
     $job = new ProvisionProject($project);
 
     try {
-        $job->handle(app(ProjectService::class));
+        $job->handle(app(ProjectService::class), $this->databases);
     } catch (Throwable $exception) {
         $job->failed($exception);
     }

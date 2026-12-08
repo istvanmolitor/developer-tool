@@ -24,3 +24,9 @@ Schedule::command('scheduled-tasks:run')
 Schedule::command('tasks:process')
     ->everyMinute()
     ->withoutOverlapping();
+
+// A nightly gzip-ed mysqldump of the control plane's own database, on top of the
+// MySQL binary log, so the data is recoverable even if the binlog is lost.
+Schedule::command('db:backup')
+    ->dailyAt('03:30')
+    ->withoutOverlapping();
