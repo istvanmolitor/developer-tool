@@ -77,6 +77,25 @@ test('create-questionnaire binds a known user as the recipient', function () {
     expect($questionnaire->recipientUser()?->id)->toBe($user->id);
 });
 
+test('create-questionnaire returns the fill-in link so the agent can share it in chat', function () {
+    QuestionnaireServer::tool(CreateQuestionnaireTool::class, [
+        'title' => 'Chat kérdőív',
+        'recipient_email' => 'kulso@example.test',
+        'questions' => [['label' => 'Mi a cél?']],
+    ])->assertOk()->assertSee('fill_url')->assertSee('/q/'.Questionnaire::sole()->token);
+});
+
+test('send-questionnaire returns the fill-in link so the agent can share it in chat', function () {
+    $questionnaire = Questionnaire::factory()
+        ->forProject($this->project, $this->agent)
+        ->recipient('kulso@example.test')
+        ->create();
+
+    QuestionnaireServer::tool(SendQuestionnaireTool::class, [
+        'questionnaire_id' => $questionnaire->id,
+    ])->assertOk()->assertSee('fill_url')->assertSee('/q/'.$questionnaire->token);
+});
+
 test('create-questionnaire refuses to run outside an agent run', function () {
     putenv(QuestionnaireServer::PROMPT_RUN_ENV);
 

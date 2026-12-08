@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AgentContext;
 use App\Models\McpToolCall;
 use App\Models\PromptRun;
+use App\Models\Questionnaire;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentRepository;
 use App\Repositories\Contracts\ProjectRepository;
@@ -91,7 +92,9 @@ class AgentContextController extends Controller
             'agent:id,name,avatar_path,updated_at',
             'user:id,name',
             'task:id,title',
+            'questionnaires.recipientMailAddress:id,mail',
         ]);
+        $agentContext->questionnaires->loadCount('questions');
 
         $runs = $this->contexts->runsWithCallsFor($agentContext);
 
@@ -120,6 +123,17 @@ class AgentContextController extends Controller
                 'calls_count' => $runs->sum(fn (PromptRun $run): int => $run->mcpToolCalls->count()),
                 'total_cost' => (string) $runs->sum(fn (PromptRun $run): float => (float) $run->cost_usd),
             ],
+            'questionnaires' => $agentContext->questionnaires->map(fn (Questionnaire $questionnaire): array => [
+                'id' => $questionnaire->id,
+                'title' => $questionnaire->title,
+                'status' => $questionnaire->status->value,
+                'status_label' => $questionnaire->status->label(),
+                'recipient_email' => $questionnaire->recipientEmail(),
+                'questions_count' => $questionnaire->questions_count,
+                'sent_at' => $questionnaire->sent_at?->toIso8601String(),
+                'answered_at' => $questionnaire->answered_at?->toIso8601String(),
+                'approved_at' => $questionnaire->approved_at?->toIso8601String(),
+            ])->all(),
             'runs' => $runs->map(fn (PromptRun $run): array => [
                 'id' => $run->id,
                 'prompt' => $run->prompt,

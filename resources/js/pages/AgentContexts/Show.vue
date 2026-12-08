@@ -3,6 +3,7 @@ import { Head, Link, useHttp } from '@inertiajs/vue3';
 import {
     Bot,
     ChevronDown,
+    ClipboardList,
     Info,
     Loader2,
     MessageSquare,
@@ -11,7 +12,7 @@ import {
 import { computed, ref } from 'vue';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import MarkdownMessage from '@/components/MarkdownMessage.vue';
-import { Badge } from '@/components/ui/badge';
+import { Badge, type BadgeVariants } from '@/components/ui/badge';
 import {
     Collapsible,
     CollapsibleContent,
@@ -21,6 +22,7 @@ import { index as analysisIndex } from '@/routes/analysis';
 import { index } from '@/routes/agent-contexts';
 import { details as mcpDetails } from '@/routes/mcp-tool-calls';
 import { show as promptRunShow } from '@/routes/prompt-runs';
+import questionnaireRoutes from '@/routes/questionnaires';
 
 type McpCall = {
     id: number;
@@ -66,9 +68,22 @@ type CallDetails = {
     error_message: string | null;
 };
 
+type Questionnaire = {
+    id: number;
+    title: string;
+    status: string;
+    status_label: string;
+    recipient_email: string | null;
+    questions_count: number;
+    sent_at: string | null;
+    answered_at: string | null;
+    approved_at: string | null;
+};
+
 const props = defineProps<{
     context: Context;
     runs: Run[];
+    questionnaires: Questionnaire[];
 }>();
 
 defineOptions({
@@ -140,6 +155,19 @@ function runStatus(value: string) {
 
 function callStatusVariant(value: string): 'done' | 'destructive' {
     return value === 'ok' ? 'done' : 'destructive';
+}
+
+function questionnaireStatusVariant(value: string): BadgeVariants['variant'] {
+    switch (value) {
+        case 'sent':
+            return 'todo';
+        case 'answered':
+            return 'review';
+        case 'approved':
+            return 'done';
+        default:
+            return 'secondary';
+    }
 }
 
 function callStatusLabel(value: string): string {
@@ -218,6 +246,55 @@ function formatCost(value: string | null): string {
                     session: {{ context.session_id }}
                 </span>
             </div>
+        </div>
+
+        <!-- Kérdőívek: amiket az agent ebben a kontextusban hozott létre. -->
+        <div
+            v-if="questionnaires.length > 0"
+            class="flex flex-col gap-3 rounded-xl border bg-card p-5"
+        >
+            <h2 class="flex items-center gap-2 text-sm font-semibold">
+                <ClipboardList class="size-4 text-muted-foreground" />
+                Kérdőívek
+            </h2>
+            <Link
+                v-for="questionnaire in questionnaires"
+                :key="questionnaire.id"
+                :href="questionnaireRoutes.show(questionnaire.id).url"
+                class="flex flex-col gap-1.5 rounded-lg border p-3 transition-colors hover:border-primary/50"
+            >
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium">{{ questionnaire.title }}</span>
+                    <Badge
+                        :variant="
+                            questionnaireStatusVariant(questionnaire.status)
+                        "
+                    >
+                        {{ questionnaire.status_label }}
+                    </Badge>
+                </div>
+                <div
+                    class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+                >
+                    <span v-if="questionnaire.recipient_email">{{
+                        questionnaire.recipient_email
+                    }}</span>
+                    <span>{{ questionnaire.questions_count }} kérdés</span>
+                    <span v-if="questionnaire.sent_at"
+                        >Kiküldve: {{ formatDate(questionnaire.sent_at) }}</span
+                    >
+                    <span v-if="questionnaire.answered_at"
+                        >Kitöltve:
+                        {{ formatDate(questionnaire.answered_at) }}</span
+                    >
+                    <span
+                        v-if="questionnaire.approved_at"
+                        class="font-medium text-status-done"
+                        >Jóváhagyva:
+                        {{ formatDate(questionnaire.approved_at) }}</span
+                    >
+                </div>
+            </Link>
         </div>
 
         <!-- Idővonal: prompt → MCP hívások → válasz, futásonként. -->

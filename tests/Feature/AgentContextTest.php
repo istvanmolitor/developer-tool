@@ -5,6 +5,7 @@ use App\Models\AgentContext;
 use App\Models\McpToolCall;
 use App\Models\Project;
 use App\Models\PromptRun;
+use App\Models\Questionnaire;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
@@ -158,5 +159,29 @@ test('show renders the timeline of a context with its runs and nested calls', fu
             // result are fetched per call on demand.
             ->missing('runs.0.calls.0.arguments')
             ->missing('runs.0.calls.0.result')
+        );
+});
+
+test('show lists the questionnaires created in the context with their approval time', function () {
+    $user = User::factory()->create();
+    $context = AgentContext::factory()->create(['user_id' => $user->id]);
+
+    $questionnaire = Questionnaire::factory()->answered()->create([
+        'agent_context_id' => $context->id,
+        'approved_at' => now(),
+    ]);
+    $questionnaire->questions()->create(['label' => 'Mi a cél?', 'position' => 0]);
+
+    // A questionnaire from a different context must not show up here.
+    Questionnaire::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('agent-contexts.show', $context))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('AgentContexts/Show')
+            ->has('questionnaires', 1)
+            ->where('questionnaires.0.id', $questionnaire->id)
+            ->where('questionnaires.0.questions_count', 1)
+            ->where('questionnaires.0.approved_at', fn (?string $value): bool => $value !== null)
         );
 });

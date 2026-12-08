@@ -155,4 +155,14 @@ class AgentContext extends Model
     {
         return $this->hasMany(PromptRun::class);
     }
+
+    /**
+     * Questionnaires an agent created in this context to collect answers.
+     *
+     * @return HasMany<Questionnaire, $this>
+     */
+    public function questionnaires(): HasMany
+    {
+        return $this->hasMany(Questionnaire::class)->latest('id');
+    }
 }

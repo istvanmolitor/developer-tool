@@ -28,7 +28,14 @@ use Laravel\Mcp\Server\Tool;
        jelentkeznie; egyébként külső címzett, aki egy linkről tölti ki. A kérdőív
        ekkor még csak piszkozat.
     2. A `send-questionnaire` eszközzel kiküldöd a kérdőívet a címzettnek
-       e-mailben (a hozzád rendelt postafiókból), egy kitöltő linkkel.
+       e-mailben (a hozzád rendelt postafiókból), egy kitöltő linkkel. A
+       `create-` és a `send-questionnaire` is visszaad egy `fill_url` mezőt: ez a
+       kitöltő link.
+
+       FONTOS: ha épp egy emberrel CHATELSZ (interaktív beszélgetés, nem háttér-
+       feladat), a válaszodba írd be ezt a `fill_url` linket, hogy a beszélgető-
+       partnered ott helyben, azonnal ki tudja tölteni — ne sorold fel újra a
+       kérdéseket szövegesen a chatben, a link a lényeg.
     3. A címzett kitölti és beküldi a válaszokat, majd egy belső felhasználó
        jóváhagyja azokat. A jóváhagyás egy ÚJ futásban visszaadja NEKED a
        válaszokat — abban a futásban tudsz tovább dolgozni belőlük.

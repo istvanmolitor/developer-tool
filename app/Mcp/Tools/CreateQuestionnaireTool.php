@@ -51,7 +51,8 @@ class CreateQuestionnaireTool extends LoggedTool
         );
 
         return Response::json([
-            'message' => 'Kérdőív létrehozva (piszkozat). A kiküldéshez használd a send-questionnaire eszközt.',
+            'message' => 'Kérdőív létrehozva (piszkozat). A kiküldéshez használd a send-questionnaire eszközt. Ha egy emberrel chatelsz, a kiküldés után add meg neki a fill_url linket a válaszodban, hogy azonnal ki tudja tölteni.',
+            'fill_url' => route('questionnaire.fill', $questionnaire->token),
             'questionnaire' => $questionnaire->toDisplayArray(),
         ]);
     }
