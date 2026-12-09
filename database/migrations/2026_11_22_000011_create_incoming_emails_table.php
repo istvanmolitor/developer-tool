@@ -26,6 +26,10 @@ return new class extends Migration
             $table->longText('body_text')->nullable();
             $table->longText('body_html')->nullable();
             $table->timestamp('received_at')->nullable();
+            // When the message was first opened in the app; null means unread.
+            $table->timestamp('read_at')->nullable();
+            // The prompt run in which the mailbox's agent read this message.
+            $table->foreignId('prompt_run_id')->nullable()->constrained()->nullOnDelete();
             $table->timestamps();
 
             $table->unique(['mailbox_id', 'uid']);

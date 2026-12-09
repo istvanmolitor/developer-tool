@@ -13,9 +13,11 @@ return new class extends Migration
     {
         Schema::create('agents', function (Blueprint $table) {
             $table->id();
-            // Machine-readable identifier, e.g. `documentarian`. Matches the
-            // `name` front matter of the `.claude/agents/*.md` definitions.
+            // Human-readable label of the agent.
             $table->string('name')->unique();
+            // Machine identifier: the definition file's name and the Claude Code
+            // agent name. Matches the `name` front matter of `.claude/agents/*.md`.
+            $table->string('slug')->unique();
             $table->text('description')->nullable();
             // Default model id, e.g. `claude-opus-4-8` (nullable = inherit).
             $table->string('model')->nullable();

@@ -14,14 +14,14 @@ return new class extends Migration
     {
         Schema::create('questionnaires', function (Blueprint $table) {
             $table->id();
-            // Every questionnaire belongs to a project; deleting it removes them.
-            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
-            // The agent that created and sent the questionnaire, notified on approval.
-            $table->foreignId('created_by_agent_id')->nullable()->constrained('agents')->nullOnDelete();
-            // When the recipient is a known user they must log in to fill it in;
-            // otherwise it is an external address reached through the token link.
-            $table->foreignId('recipient_user_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->string('recipient_email');
+            // The agent context the questionnaire was created in — it carries the
+            // project and the sending agent, so neither is duplicated here. Always
+            // set in practice, kept nullable to match how prompt_runs carries its
+            // context.
+            $table->foreignId('agent_context_id')->nullable()->constrained()->cascadeOnDelete();
+            // The recipient's address. A known user must log in to fill it in;
+            // an external address is reached through the token link.
+            $table->foreignId('recipient_mail_address_id')->nullable()->constrained('mail_addresses')->cascadeOnDelete();
             $table->string('title');
             $table->text('description')->nullable();
             // The hash in the fill-in link; the public route resolves by it.
@@ -36,7 +36,7 @@ return new class extends Migration
             $table->timestamp('approved_at')->nullable();
             $table->timestamps();
 
-            $table->index(['project_id', 'status']);
+            $table->index(['agent_context_id', 'status']);
         });
     }
 

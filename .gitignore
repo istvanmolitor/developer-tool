@@ -52,3 +52,5 @@ yarn-error.log
 # Local SQLite test/dev database (never commit — large, churns constantly)
 /testing
 /testing-*
+
+.db-recovery-20261209/

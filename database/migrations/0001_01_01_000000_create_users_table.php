@@ -15,6 +15,10 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
+            // Profile picture: the file's path on the private `local` disk
+            // (see UserAvatarService). Null = no picture, the UI falls back to
+            // the user's initials. Mirrors agents.avatar_path.
+            $table->string('avatar_path')->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();
