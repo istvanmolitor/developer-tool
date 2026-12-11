@@ -74,26 +74,26 @@ test('the dashboard shows how many tasks exist in total and how many are in prog
         );
 });
 
-test('the dashboard chat defaults to the system project and shows the user\'s current conversation', function () {
+test('the dashboard chat defaults to the first project by name and shows the user\'s current conversation', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    $system = Project::factory()->create(['name' => 'zzz-system']);
-    $system->forceFill(['is_system' => true])->save();
-    Project::factory()->create(['name' => 'aaa-other']);
+    // With no project chosen, the chat defaults to the first project by name.
+    $primary = Project::factory()->create(['name' => 'aaa-primary']);
+    Project::factory()->create(['name' => 'zzz-other']);
 
-    $older = AgentContext::factory()->create(['project_id' => $system->id, 'user_id' => $user->id]);
+    $older = AgentContext::factory()->create(['project_id' => $primary->id, 'user_id' => $user->id]);
     PromptRun::factory()->completed()->create(['agent_context_id' => $older->id]);
-    $current = AgentContext::factory()->create(['project_id' => $system->id, 'user_id' => $user->id]);
+    $current = AgentContext::factory()->create(['project_id' => $primary->id, 'user_id' => $user->id]);
     $first = PromptRun::factory()->completed()->create(['agent_context_id' => $current->id]);
     $second = PromptRun::factory()->create(['agent_context_id' => $current->id]);
 
     // Another user's conversation stays hidden.
-    AgentContext::factory()->create(['project_id' => $system->id, 'user_id' => User::factory()->create()->id]);
+    AgentContext::factory()->create(['project_id' => $primary->id, 'user_id' => User::factory()->create()->id]);
 
     $this->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('chat.project', 'zzz-system')
+            ->where('chat.project', 'aaa-primary')
             ->where('chat.agent_id', null)
             ->where('chat.context.id', $current->id)
             ->has('chat.runs', 2)

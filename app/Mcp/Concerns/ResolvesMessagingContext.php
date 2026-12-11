@@ -2,10 +2,10 @@
 
 namespace App\Mcp\Concerns;
 
-use App\Mcp\Servers\MessageServer;
 use App\Models\Agent;
 use App\Models\Project;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Services\Mcp\RunContext;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 
 trait ResolvesMessagingContext
@@ -22,9 +22,9 @@ trait ResolvesMessagingContext
      */
     protected function resolveMessagingContext(array $arguments): array|string
     {
-        $promptRunId = (int) getenv(MessageServer::PROMPT_RUN_ENV);
+        $promptRunId = app(RunContext::class)->promptRunId();
 
-        if ($promptRunId > 0) {
+        if ($promptRunId !== null) {
             $run = app(PromptRunRepository::class)->findWithAgentAndProject($promptRunId);
 
             if ($run?->agent === null || $run->project === null) {

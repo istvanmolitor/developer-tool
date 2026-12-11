@@ -3,11 +3,10 @@
 namespace App\Services;
 
 use App\Enums\McpToolCallStatus;
-use App\Mcp\Servers\MailServer;
-use App\Mcp\Servers\TaskServer;
 use App\Mcp\Tools\LoggedTool;
 use App\Repositories\Contracts\McpToolCallRepository;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Services\Mcp\RunContext;
 
 /**
  * Writes a row for every MCP tool call. The run it belongs to is resolved from
@@ -35,6 +34,7 @@ class McpToolCallLogger
     public function __construct(
         private McpToolCallRepository $calls,
         private PromptRunRepository $promptRuns,
+        private RunContext $runContext,
     ) {}
 
     /**
@@ -64,20 +64,18 @@ class McpToolCallLogger
     }
 
     /**
-     * The id of the prompt run the current MCP server was started for, or null
-     * when the call is made outside a run (or the run no longer exists). Reads the
-     * logging variable set on every run server, falling back to the run-binding
-     * one. The existence check keeps a stale id from breaking the foreign key.
+     * The id of the prompt run the current MCP call belongs to, or null when the
+     * call is made outside a run (or the run no longer exists). Resolved through
+     * the {@see RunContext}: the HTTP transport's bound token, or — under stdio —
+     * the logging variable set on every run server, falling back to the
+     * run-binding one. The existence check keeps a stale id from breaking the
+     * foreign key.
      */
     private function resolvePromptRunId(): ?int
     {
-        $promptRunId = (int) getenv(self::PROMPT_RUN_ENV);
+        $promptRunId = $this->runContext->loggingRunId();
 
-        if ($promptRunId <= 0) {
-            $promptRunId = (int) getenv(MailServer::PROMPT_RUN_ENV);
-        }
-
-        if ($promptRunId <= 0) {
+        if ($promptRunId === null) {
             return null;
         }
 

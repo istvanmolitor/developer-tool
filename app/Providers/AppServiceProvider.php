@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Mcp\RunContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One run context per request/process: the stdio MCP process reads its
+        // run from the environment, the web MCP request from its bound token.
+        $this->app->scoped(RunContext::class);
     }
 
     /**

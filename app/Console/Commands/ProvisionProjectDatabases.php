@@ -11,11 +11,11 @@ class ProvisionProjectDatabases extends Command
 {
     protected $signature = 'projects:provision-databases {--project= : Csak ezt a projektet (név)}';
 
-    protected $description = 'Minden (nem rendszer) projektnek létrehozza a saját, elkülönített adatbázisát és felhasználóját, és beírja a .env-be.';
+    protected $description = 'Minden projektnek létrehozza a saját, elkülönített adatbázisát és felhasználóját, és beírja a .env-be.';
 
     public function handle(ProjectDatabaseProvisioner $databases): int
     {
-        $query = Project::query()->where('is_system', false);
+        $query = Project::query();
 
         if ($name = $this->option('project')) {
             $query->where('name', $name);

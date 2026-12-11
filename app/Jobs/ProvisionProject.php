@@ -46,16 +46,13 @@ class ProvisionProject implements ShouldQueue
         }
 
         // Give the project its own isolated database + user so its tooling and
-        // agents never reach the control plane's `laravel` database. The system
-        // project is the control plane itself and keeps the `laravel` database.
-        // A database hiccup must not fail the whole provisioning — the directory
-        // is ready and the database can be backfilled with `projects:provision-databases`.
-        if (! $this->project->is_system) {
-            try {
-                $databases->provision($this->project);
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+        // agents never reach the control plane's `laravel` database. A database
+        // hiccup must not fail the whole provisioning — the directory is ready
+        // and the database can be backfilled with `projects:provision-databases`.
+        try {
+            $databases->provision($this->project);
+        } catch (Throwable $exception) {
+            report($exception);
         }
 
         $this->project->forceFill([

@@ -43,14 +43,11 @@ class AttachmentService
     /**
      * Absolute path to a project's attachments folder, an `attachments` directory
      * inside the project's own tree so the files travel with the project and are
-     * available to an agent as context. The system project (which is this
-     * application itself) keeps its attachments under the application root.
+     * available to an agent as context.
      */
     public function directoryFor(Project $project): string
     {
-        $base = $project->is_system ? base_path() : $project->path;
-
-        return rtrim($base, '/').'/'.self::ATTACHMENTS_DIR;
+        return rtrim($project->path, '/').'/'.self::ATTACHMENTS_DIR;
     }
 
     /**

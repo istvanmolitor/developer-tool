@@ -35,7 +35,6 @@ type Project = {
     description: string | null;
     exists: boolean;
     is_git_repository: boolean;
-    is_system: boolean;
     provision_status: ProvisionStatus;
     provision_error: string | null;
     last_modified_at: string | null;
@@ -275,11 +274,6 @@ function formatDate(value: string | null): string {
                                             "
                                             class="font-medium break-all underline-offset-4 hover:underline"
                                             >{{ project.name }}</Link
-                                        >
-                                        <Badge
-                                            v-if="project.is_system"
-                                            variant="outline"
-                                            >Rendszer</Badge
                                         >
                                     </div>
                                     <p

@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Enums\McpToolCallStatus;
+use App\Services\Mcp\RunContext;
 use App\Services\McpToolCallLogger;
 use Illuminate\Container\Container;
 use Laravel\Mcp\Request;
@@ -107,24 +108,12 @@ abstract class LoggedTool extends Tool
     }
 
     /**
-     * Which MCP server this tool is serving, read from the running
-     * `php artisan mcp:start <handle>` process. Falls back to `unknown` when the
-     * handle cannot be determined (e.g. a non-stdio context).
+     * Which MCP server this tool is serving — the stdio process's
+     * `mcp:start <handle>` argv, or the web request's bound server — resolved
+     * through the {@see RunContext}. Falls back to `unknown`.
      */
     private function serverHandle(): string
     {
-        $argv = $_SERVER['argv'] ?? [];
-
-        if (! is_array($argv)) {
-            return 'unknown';
-        }
-
-        foreach ($argv as $index => $argument) {
-            if ($argument === 'mcp:start') {
-                return (string) ($argv[$index + 1] ?? 'unknown');
-            }
-        }
-
-        return 'unknown';
+        return app(RunContext::class)->server();
     }
 }

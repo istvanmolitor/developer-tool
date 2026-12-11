@@ -4,12 +4,12 @@ namespace App\Mcp\Tools;
 
 use App\Enums\OutgoingEmailStatus;
 use App\Mcp\Concerns\ResolvesMailAttachments;
-use App\Mcp\Servers\MailServer;
 use App\Repositories\Contracts\AttachmentRepository;
 use App\Repositories\Contracts\DocumentRepository;
 use App\Repositories\Contracts\IncomingEmailRepository;
 use App\Services\AttachmentService;
 use App\Services\MailboxService;
+use App\Services\Mcp\RunContext;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -42,9 +42,9 @@ class ReplyEmailTool extends LoggedTool
             'document_paths.*' => ['string'],
         ]);
 
-        $promptRunId = (int) getenv(MailServer::PROMPT_RUN_ENV);
+        $promptRunId = app(RunContext::class)->promptRunId();
 
-        if ($promptRunId <= 0) {
+        if ($promptRunId === null) {
             return Response::error('Ez az eszköz csak egy levelet feldolgozó agent-futásból használható.');
         }
 

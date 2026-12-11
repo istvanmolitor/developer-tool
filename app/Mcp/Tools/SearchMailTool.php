@@ -4,10 +4,10 @@ namespace App\Mcp\Tools;
 
 use App\Enums\SearchType;
 use App\Mcp\Concerns\SearchesIndex;
-use App\Mcp\Servers\MailServer;
 use App\Models\Mailbox;
 use App\Repositories\Contracts\MailboxRepository;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Services\Mcp\RunContext;
 use App\Services\Search\SearchCriteria;
 use App\Services\Search\SearchHit;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -73,9 +73,9 @@ class SearchMailTool extends LoggedTool
      */
     private function mailboxIds(): array|string
     {
-        $promptRunId = (int) getenv(MailServer::PROMPT_RUN_ENV);
+        $promptRunId = app(RunContext::class)->promptRunId();
 
-        if ($promptRunId <= 0) {
+        if ($promptRunId === null) {
             return 'Ez az eszköz csak egy postafiókhoz rendelt agent futásából használható.';
         }
 

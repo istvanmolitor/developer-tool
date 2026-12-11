@@ -17,6 +17,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Projects Directory — Host View
+    |--------------------------------------------------------------------------
+    |
+    | The same projects directory as the HOST docker daemon resolves it. The
+    | queue worker runs inside a container, so when it hands the daemon a
+    | bind-mount source for a project (the sandbox sidecar's /workspace mount),
+    | that path must be the host's view, not the container's `projects_path`.
+    | Only needed with the sandbox; null falls back to projects_path.
+    |
+    */
+
+    'projects_host_path' => env('DEVELOPER_TOOL_PROJECTS_HOST_PATH'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Clone Timeout
     |--------------------------------------------------------------------------
     |
@@ -117,6 +132,36 @@ return [
         // directory instead of $HOME/.claude — the way to point the headless runs
         // at a specific account (e.g. the dh.hu team login in ~/.claude-dh).
         'config_dir' => env('DEVELOPER_TOOL_CLAUDE_CONFIG_DIR') ?: env('CLAUDE_CONFIG_DIR'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Project Sandbox
+    |--------------------------------------------------------------------------
+    |
+    | Per-project Docker isolation for the `claude -p` runs. When disabled
+    | (the default) runs happen the current way — directly in the queue
+    | container — and nothing below takes effect. See plan.md for the design.
+    |
+    | state_path / state_host_path mirror projects_path / projects_host_path:
+    | the developer-tool keeps a per-project state directory (the generated
+    | compose overlay + the seeded claude login) that the project container
+    | never sees. "state_path" is the queue container's view (where the PHP
+    | code reads/writes the files); "state_host_path" is the host daemon's
+    | view, used inside generated bind-mount sources.
+    |
+    | mcp_base_url is the URL the sidecar reaches the control-plane's HTTP MCP
+    | endpoint at (e.g. http://host.docker.internal:80). There is no service
+    | discovery — every run is handed this value explicitly.
+    |
+    */
+
+    'sandbox' => [
+        'enabled' => (bool) env('DEVELOPER_TOOL_SANDBOX_ENABLED', false),
+        'runner_image' => env('DEVELOPER_TOOL_SANDBOX_RUNNER_IMAGE', 'project-runner:latest'),
+        'state_path' => env('DEVELOPER_TOOL_SANDBOX_STATE_PATH', '/sandbox-state'),
+        'state_host_path' => env('DEVELOPER_TOOL_SANDBOX_STATE_HOST_PATH'),
+        'mcp_base_url' => env('DEVELOPER_TOOL_SANDBOX_MCP_BASE_URL'),
     ],
 
     /*

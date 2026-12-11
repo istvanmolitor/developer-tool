@@ -101,6 +101,21 @@ RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
     && node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs" \
     && claude --version
 
+# Docker CLI + compose plugin (Docker-out-of-Docker). CSAK a queue service
+# mountolja a host /var/run/docker.sock-ját (lásd compose.yaml); ezzel indítja/
+# állítja le a projektek sandbox-sidecarjait. A web konténer nem használja, de
+# a megosztott image-ben ártalmatlan. Maga a Docker Engine NEM települ, csak a
+# kliens — a daemon a hosté.
+RUN install -m 0755 -d /etc/apt/keyrings \
+    && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
+    && chmod a+r /etc/apt/keyrings/docker.asc \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" > /etc/apt/sources.list.d/docker.list \
+    && apt-get update \
+    && apt-get install -y docker-ce-cli docker-compose-plugin \
+    && apt-get -y autoremove \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
 RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.5
 
 RUN userdel -r ubuntu

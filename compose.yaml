@@ -58,6 +58,13 @@ services:
             - '.:/var/www/html'
             - '${DEVELOPER_TOOL_PROJECTS_HOST_PATH:-../projects}:/projects'
             - 'claude-config:/home/sail/.claude'
+            # Docker-out-of-Docker: the queue worker drives the host daemon to
+            # start/stop project sandbox sidecars. host-root-equivalent access —
+            # only the queue gets it, never a project container. (plan.md II./12.)
+            - '/var/run/docker.sock:/var/run/docker.sock'
+            # Per-project sandbox state (generated compose overlay + seeded claude
+            # login) the project containers never see. (plan.md II./5.2)
+            - '${DEVELOPER_TOOL_SANDBOX_STATE_HOST_PATH:-../sandbox-state}:/sandbox-state'
         networks:
             - sail
         depends_on:
@@ -123,6 +130,22 @@ services:
                 - 'curl -fsS http://localhost:9200/_cluster/health || exit 1'
             retries: 10
             timeout: 5s
+    # Build target for the project sandbox sidecar image (docker/project-runner).
+    # NOT started by a normal `up` — it sits behind the "sandbox" profile and is
+    # built on demand, host-side, when the claude version changes:
+    #   docker compose --profile sandbox build project-runner
+    # The queue worker then references it by name at runtime (project-runner:latest);
+    # there is no runtime build. (plan.md II./14. step 0)
+    project-runner:
+        profiles:
+            - sandbox
+        build:
+            context: './docker/project-runner'
+            dockerfile: Dockerfile
+            args:
+                RUNNER_UID: '${WWWUSER:-1000}'
+                RUNNER_GID: '${WWWGROUP:-1000}'
+        image: 'project-runner:latest'
 networks:
     sail:
         driver: bridge

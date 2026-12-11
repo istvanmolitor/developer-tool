@@ -23,15 +23,11 @@ class DocumentService
     /**
      * Absolute path to the project's `docs` folder — the root of every document.
      *
-     * The system project documents the developer tool itself, so its Markdown
-     * is read from the application's own folder (base_path()) rather than from
-     * the stored project path.
+     * Markdown is read from the project's own `docs` folder.
      */
     public function directoryFor(Project $project): string
     {
-        $base = $project->is_system ? base_path() : $project->path;
-
-        return rtrim($base, '/').'/docs';
+        return rtrim($project->path, '/').'/docs';
     }
 
     /**

@@ -30,7 +30,6 @@ type Project = {
     description: string | null;
     exists: boolean;
     is_git_repository: boolean;
-    is_system: boolean;
     provision_status: ProvisionStatus;
     provision_error: string | null;
     last_modified_at: string | null;
@@ -112,9 +111,6 @@ function formatDate(value: string | null): string {
             <div class="flex min-w-0 flex-col gap-2">
                 <Heading :title="project.name" />
                 <div class="flex flex-wrap items-center gap-2">
-                    <Badge v-if="project.is_system" variant="outline"
-                        >Rendszerprojekt</Badge
-                    >
                     <Badge v-if="project.is_git_repository" variant="outline">
                         <FolderGit2 />
                         Git
@@ -135,7 +131,6 @@ function formatDate(value: string | null): string {
                     </Link>
                 </Button>
                 <Button
-                    v-if="!project.is_system"
                     variant="ghost"
                     size="sm"
                     class="text-destructive hover:text-destructive"

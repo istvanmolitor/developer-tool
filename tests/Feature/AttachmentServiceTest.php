@@ -50,12 +50,11 @@ test('store writes the bytes into the central attachments folder and records the
         ->and(File::get($attachment->absolutePath()))->toBe('hello world');
 });
 
-test('the system project keeps its attachments under the application root', function () {
+test('a project keeps its attachments under its own path', function () {
     $project = Project::factory()->create(['path' => '/some/unrelated/path']);
-    $project->forceFill(['is_system' => true])->saveQuietly();
 
     expect(app(AttachmentService::class)->directoryFor($project))
-        ->toBe(base_path('attachments'));
+        ->toBe('/some/unrelated/path/attachments');
 });
 
 test('uploading the same filename twice keeps both files', function () {

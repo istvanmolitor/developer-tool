@@ -185,21 +185,19 @@ test('list-projects reports the provisioning status and error', function () {
         ->assertSee('fatal: repository not found');
 });
 
-test('create-project cannot set is_system or provision_status', function () {
+test('create-project cannot set provision_status', function () {
     // A clone keeps the status `pending`; the injected `provision_status`
     // below must be ignored, so asserting `pending` proves it was not honoured.
     ProjectServer::tool(CreateProjectTool::class, [
         'mode' => 'git',
         'name' => 'sneaky',
         'git_url' => 'https://github.com/acme/sneaky.git',
-        'is_system' => true,
         'provision_status' => 'ready',
     ]);
 
     $project = Project::query()->where('name', 'sneaky')->first();
 
     expect($project)->not->toBeNull()
-        ->and($project->is_system)->toBeFalse()
         ->and($project->provision_status)->toBe(ProjectProvisionStatus::Pending);
 });
 

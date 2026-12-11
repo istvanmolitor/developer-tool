@@ -8,6 +8,7 @@ use App\Mcp\Tools\ListQuestionnairesTool;
 use App\Mcp\Tools\SendQuestionnaireTool;
 use App\Models\AgentContext;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Services\Mcp\RunContext;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -89,9 +90,9 @@ class QuestionnaireServer extends Server
      */
     public static function currentContext(): ?AgentContext
     {
-        $promptRunId = (int) getenv(self::PROMPT_RUN_ENV);
+        $promptRunId = app(RunContext::class)->promptRunId();
 
-        if ($promptRunId <= 0) {
+        if ($promptRunId === null) {
             return null;
         }
 

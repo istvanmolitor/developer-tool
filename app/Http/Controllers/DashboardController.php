@@ -115,7 +115,7 @@ class DashboardController extends Controller
      */
     private function chat(Request $request): array
     {
-        $projects = $this->projects->allOrderedByName(['id', 'name', 'is_system']);
+        $projects = $this->projects->allOrderedByName(['id', 'name']);
         $agents = $this->agents->allOrderedByName(['id', 'name', 'avatar_path', 'updated_at']);
 
         $chosenContext = $request->filled('context')
@@ -128,7 +128,6 @@ class DashboardController extends Controller
             $context = $chosenContext;
         } else {
             $project = $projects->firstWhere('name', $request->string('project')->toString())
-                ?? $projects->firstWhere('is_system', true)
                 ?? $projects->first();
             $agent = $agents->firstWhere('id', $request->integer('agent'));
 

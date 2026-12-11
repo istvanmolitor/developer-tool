@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Http\Middleware\AuthenticateRunToken;
 use App\Mcp\Servers\MailServer;
 use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\QuestionnaireServer;
 use App\Mcp\Servers\TaskServer;
 use App\Models\Agent;
 use App\Models\PromptRun;
+use App\Services\Mcp\RunToken;
 
 /**
  * Works out which of this application's MCP servers an agent run gets — the
@@ -87,23 +89,103 @@ final class AgentMcpConfig
      * the run), because that assignment is what says it answers that mailbox's mail
      * — see {@see hasMailbox()}.
      *
-     * @return array<string, array{command: string, args: list<string>, env?: array<string, string>}>
+     * The shape depends on the transport: stdio servers carry `command`/`args`/`env`,
+     * HTTP servers carry `type`/`url`/`headers` (see {@see httpServers()}).
+     *
+     * @return array<string, array<string, mixed>>
      */
     public function servers(): array
     {
-        $servers = [];
+        $handles = [];
 
         foreach (self::OPT_IN_SERVERS as $server) {
             if ($this->usesServer($server)) {
-                $servers[$server] = $this->server($server, $this->serverEnv($server));
+                $handles[] = $server;
             }
         }
 
         if ($this->hasMailbox()) {
-            $servers['mail'] = $this->server('mail', $this->serverEnv('mail'));
+            $handles[] = 'mail';
+        }
+
+        if ($handles === []) {
+            return [];
+        }
+
+        if ($this->usesHttpTransport()) {
+            return $this->httpServers($handles);
+        }
+
+        $servers = [];
+
+        foreach ($handles as $server) {
+            $servers[$server] = $this->server($server, $this->serverEnv($server));
         }
 
         return $servers;
+    }
+
+    /**
+     * Whether this run reaches the MCP servers over HTTP instead of stdio: the
+     * sandbox is on and an endpoint is configured, and there is a run to issue a
+     * token for. In the sandbox the `claude` sidecar has no php/artisan to start
+     * a stdio server, so it calls the control-plane's web endpoints with a signed
+     * run token instead (plan.md II./10).
+     */
+    private function usesHttpTransport(): bool
+    {
+        return $this->run !== null
+            && (bool) config('developer-tool.sandbox.enabled')
+            && filled(config('developer-tool.sandbox.mcp_base_url'));
+    }
+
+    /**
+     * HTTP server definitions for `--mcp-config`: every granted server points at
+     * `<mcp_base_url>/mcp/<handle>` and carries one run token, scoped to exactly
+     * these handles, in its Authorization header. The control-plane authenticates
+     * and attributes each call from the token ({@see AuthenticateRunToken}).
+     *
+     * @param  list<string>  $handles
+     * @return array<string, array{type: string, url: string, headers: array<string, string>}>
+     */
+    private function httpServers(array $handles): array
+    {
+        $baseUrl = rtrim((string) config('developer-tool.sandbox.mcp_base_url'), '/');
+        $token = $this->issueRunToken($handles);
+
+        $servers = [];
+
+        foreach ($handles as $server) {
+            $servers[$server] = [
+                'type' => 'http',
+                'url' => $baseUrl.'/mcp/'.$server,
+                'headers' => ['Authorization' => 'Bearer '.$token],
+            ];
+        }
+
+        return $servers;
+    }
+
+    /**
+     * Mint the run token for an HTTP run, scoped to the granted servers. The
+     * project and agent come from the run's context when loaded; the servers
+     * themselves re-derive them from the run id, so they are carried for future
+     * use, not required by the current tools.
+     *
+     * @param  list<string>  $handles
+     */
+    private function issueRunToken(array $handles): string
+    {
+        $this->run?->loadMissing('agentContext');
+        $context = $this->run?->agentContext;
+
+        return app(RunToken::class)->issue(
+            promptRunId: (int) $this->run?->id,
+            projectId: $context?->project_id,
+            agentId: $context?->agent_id,
+            servers: $handles,
+            issuedAt: (int) now()->timestamp,
+        );
     }
 
     /**

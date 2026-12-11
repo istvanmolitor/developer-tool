@@ -92,14 +92,6 @@ test('it ignores non-markdown files', function () {
         ->and($docs->first()->path)->toBe('README.md');
 });
 
-test('a system project reads its docs from the application own folder', function () {
-    $system = Project::factory()->create(['path' => '/some/unrelated/path']);
-    $system->forceFill(['is_system' => true])->save();
-
-    expect($this->service->directoryFor($system))
-        ->toBe(base_path('docs'));
-});
-
 test('a normal project reads its docs from its own path', function () {
     expect($this->service->directoryFor($this->project))
         ->toBe($this->projectsPath.'/docs');

@@ -8,7 +8,6 @@ use App\Services\ProjectDatabaseProvisioner;
 use App\Services\Search\SearchService;
 use Carbon\CarbonImmutable;
 use Database\Factories\ProjectFactory;
-use Database\Seeders\ProjectSeeder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,12 +19,6 @@ class Project extends Model
     /** @use HasFactory<ProjectFactory> */
     use HasFactory;
 
-    /**
-     * Name of the single system project — the developer tool's own codebase.
-     * Seeded by {@see ProjectSeeder}, never deletable.
-     */
-    public const SYSTEM_NAME = 'developer-tool';
-
     protected $fillable = [
         'name',
         'path',
@@ -34,9 +27,8 @@ class Project extends Model
     ];
 
     /**
-     * `is_system` and `provision_status` are intentionally NOT fillable: the
-     * former is set only by the seeder, the latter only by the controller and
-     * the {@see ProvisionProject} job — neither can be set through a
+     * `provision_status` is intentionally NOT fillable: it is set only by the
+     * controller and the {@see ProvisionProject} job, never through a
      * create/update form.
      *
      * @return array<string, string>
@@ -44,21 +36,13 @@ class Project extends Model
     protected function casts(): array
     {
         return [
-            'is_system' => 'boolean',
             'provision_status' => ProjectProvisionStatus::class,
         ];
     }
 
-    /**
-     * Guard the system project against deletion, even from tinker or the CLI.
-     */
     protected static function booted(): void
     {
         static::deleting(function (Project $project): void {
-            if ($project->is_system) {
-                throw new \RuntimeException('A rendszer saját projektje nem törölhető.');
-            }
-
             // The project's attachment files are removed here before its rows are
             // cascaded away, so no stored bytes are left orphaned on disk.
             $project->attachments()->each(fn (Attachment $attachment) => $attachment->delete());
@@ -75,12 +59,6 @@ class Project extends Model
                 app(ProjectDatabaseProvisioner::class)->deprovision($project);
             } catch (\Throwable $e) {
                 report($e);
-            }
-        });
-
-        static::updating(function (Project $project): void {
-            if ($project->is_system && $project->isDirty('path')) {
-                throw new \RuntimeException('A rendszer saját projektjének útvonala nem módosítható.');
             }
         });
     }

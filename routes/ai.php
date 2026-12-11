@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateRunToken;
 use App\Mcp\Servers\AgentServer;
 use App\Mcp\Servers\AttachmentServer;
 use App\Mcp\Servers\DocumentServer;
@@ -70,3 +71,19 @@ Mcp::local('attachments', AttachmentServer::class);
 // run — when the agent's tools opt into it (an `mcp__questionnaires__*` entry),
 // so the created questionnaire is attributed to the run's agent and project.
 Mcp::local('questionnaires', QuestionnaireServer::class);
+
+// Web (HTTP) transport for the same servers, used by the project sandbox: a
+// container has no php/artisan to start a stdio server, so it reaches these
+// endpoints instead, carrying a signed, scoped, expiring run token. Each route
+// is guarded by AuthenticateRunToken, scoped to its own handle — the token must
+// grant that very server (the HTTP mirror of the stdio opt-in in AgentMcpConfig).
+// The stdio registrations above stay; the control-plane's own runs keep using them.
+Mcp::web('mcp/tasks', TaskServer::class)->middleware(AuthenticateRunToken::class.':tasks');
+Mcp::web('mcp/schedules', ScheduledTaskServer::class)->middleware(AuthenticateRunToken::class.':schedules');
+Mcp::web('mcp/mail', MailServer::class)->middleware(AuthenticateRunToken::class.':mail');
+Mcp::web('mcp/agents', AgentServer::class)->middleware(AuthenticateRunToken::class.':agents');
+Mcp::web('mcp/messages', MessageServer::class)->middleware(AuthenticateRunToken::class.':messages');
+Mcp::web('mcp/projects', ProjectServer::class)->middleware(AuthenticateRunToken::class.':projects');
+Mcp::web('mcp/docs', DocumentServer::class)->middleware(AuthenticateRunToken::class.':docs');
+Mcp::web('mcp/attachments', AttachmentServer::class)->middleware(AuthenticateRunToken::class.':attachments');
+Mcp::web('mcp/questionnaires', QuestionnaireServer::class)->middleware(AuthenticateRunToken::class.':questionnaires');

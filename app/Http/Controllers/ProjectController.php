@@ -105,12 +105,6 @@ class ProjectController extends Controller
     {
         $validated = $request->validated();
 
-        // The system project always points at the application itself — its
-        // path is fixed and cannot be changed through the edit form.
-        if ($project->is_system) {
-            $validated['path'] = $project->path;
-        }
-
         $this->projectRepository->update($project, $validated);
 
         $this->toast('Projekt frissítve.');
@@ -120,12 +114,6 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
-        if ($project->is_system) {
-            $this->toast('A rendszer saját projektje nem törölhető.', 'error');
-
-            return redirect()->route('projects.index');
-        }
-
         $this->projectRepository->delete($project);
 
         $this->toast('Projekt eltávolítva.');
