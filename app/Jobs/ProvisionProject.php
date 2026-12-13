@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Services\ProjectDatabaseProvisioner;
 use App\Services\ProjectService;
+use App\Services\Sandbox\ProjectSandbox;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -53,6 +54,17 @@ class ProvisionProject implements ShouldQueue
             $databases->provision($this->project);
         } catch (Throwable $exception) {
             report($exception);
+        }
+
+        // With the sandbox on, generate the project's container (compose +
+        // seeded login) now, so it is ready to start. A failure must not fail
+        // provisioning — it can be backfilled with `projects:provision-sandboxes`.
+        if (config('developer-tool.sandbox.enabled')) {
+            try {
+                app(ProjectSandbox::class)->provision($this->project);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         $this->project->forceFill([

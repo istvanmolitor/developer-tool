@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProjectContainerStatus;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
+use App\Jobs\StartProjectSandbox;
+use App\Jobs\StopProjectSandbox;
+use App\Jobs\StopSandboxContainer;
 use App\Models\Project;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentRepository;
@@ -62,6 +66,7 @@ class ProjectController extends Controller
         return Inertia::render('Projects/Show', [
             'project' => $project,
             'last_run_at' => $project->promptRuns()->max('prompt_runs.created_at'),
+            'sandbox_enabled' => (bool) config('developer-tool.sandbox.enabled'),
         ]);
     }
 
@@ -112,8 +117,58 @@ class ProjectController extends Controller
         return redirect()->route('projects.show', $project);
     }
 
+    /**
+     * Start the project's sandbox sidecar. The actual docker work runs on the
+     * queue (the only tier with docker access); here the status is set to
+     * "starting" for immediate feedback and the job reconciles it to the real
+     * state. The sandbox must be enabled (plan.md II./7.1, II./7.3).
+     */
+    public function startSandbox(Project $project): RedirectResponse
+    {
+        if (! config('developer-tool.sandbox.enabled')) {
+            $this->toast('A projekt-sandbox nincs bekapcsolva.', 'error');
+
+            return back();
+        }
+
+        $project->forceFill(['container_status' => ProjectContainerStatus::Starting])->save();
+
+        StartProjectSandbox::dispatch($project);
+
+        $this->toast('A projekt konténerének indítása elindult.');
+
+        return back();
+    }
+
+    /**
+     * Stop the project's sandbox sidecar (queued, like {@see startSandbox()}).
+     */
+    public function stopSandbox(Project $project): RedirectResponse
+    {
+        if (! config('developer-tool.sandbox.enabled')) {
+            $this->toast('A projekt-sandbox nincs bekapcsolva.', 'error');
+
+            return back();
+        }
+
+        $project->forceFill(['container_status' => ProjectContainerStatus::Stopping])->save();
+
+        StopProjectSandbox::dispatch($project);
+
+        $this->toast('A projekt konténerének leállítása elindult.');
+
+        return back();
+    }
+
     public function destroy(Project $project): RedirectResponse
     {
+        // A running sandbox is stopped on delete — reversible, but no orphaned
+        // container should outlive the project record. Addressed by name so the
+        // job survives the row's deletion and never resurrects it (plan.md II./7.4).
+        if (config('developer-tool.sandbox.enabled') && $project->container_status !== ProjectContainerStatus::Stopped) {
+            StopSandboxContainer::dispatch($project->name);
+        }
+
         $this->projectRepository->delete($project);
 
         $this->toast('Projekt eltávolítva.');

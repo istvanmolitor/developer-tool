@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProjectContainerStatus;
 use App\Enums\ProjectProvisionStatus;
 use App\Jobs\ProvisionProject;
 use App\Services\ProjectDatabaseProvisioner;
@@ -13,7 +14,17 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Carbon;
 
+/**
+ * The enum- and date-cast attributes, typed for static analysis (the model uses
+ * the `casts()` method, which larastan does not read, so these would otherwise
+ * be seen as plain strings).
+ *
+ * @property ProjectProvisionStatus $provision_status
+ * @property ProjectContainerStatus $container_status
+ * @property Carbon|null $container_status_checked_at
+ */
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -37,6 +48,8 @@ class Project extends Model
     {
         return [
             'provision_status' => ProjectProvisionStatus::class,
+            'container_status' => ProjectContainerStatus::class,
+            'container_status_checked_at' => 'datetime',
         ];
     }
 

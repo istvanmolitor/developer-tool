@@ -30,3 +30,10 @@ Schedule::command('tasks:process')
 Schedule::command('db:backup')
     ->dailyAt('03:30')
     ->withoutOverlapping();
+
+// Keep each project's stored sandbox container status in step with reality,
+// catching containers that stopped outside the start/stop buttons. A no-op when
+// the sandbox is off.
+Schedule::command('projects:sync-container-status')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

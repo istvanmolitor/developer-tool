@@ -4,14 +4,17 @@ import {
     BookText,
     FolderGit2,
     ListTodo,
+    Loader2,
     MessageSquare,
     Paperclip,
     Pencil,
+    Play,
+    Square,
     Trash2,
     TriangleAlert,
 } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +24,13 @@ import projects from '@/routes/projects';
 import ProjectNav from './ProjectNav.vue';
 import ProjectStatusBadge from './ProjectStatusBadge.vue';
 import type { ProvisionStatus } from './ProjectStatusBadge.vue';
+
+type ContainerStatus =
+    | 'stopped'
+    | 'starting'
+    | 'running'
+    | 'stopping'
+    | 'error';
 
 type Project = {
     id: number;
@@ -32,6 +42,8 @@ type Project = {
     is_git_repository: boolean;
     provision_status: ProvisionStatus;
     provision_error: string | null;
+    container_status: ContainerStatus;
+    container_status_checked_at: string | null;
     last_modified_at: string | null;
     tasks_count: number;
     documents_count: number;
@@ -42,6 +54,7 @@ type Project = {
 const props = defineProps<{
     project: Project;
     last_run_at: string | null;
+    sandbox_enabled: boolean;
 }>();
 
 defineOptions({
@@ -98,6 +111,60 @@ async function destroy(): Promise<void> {
     router.delete(projects.destroy(props.project.name).url);
 }
 
+const containerLabels: Record<ContainerStatus, string> = {
+    stopped: 'Konténer: leállítva',
+    starting: 'Konténer: indul',
+    running: 'Konténer: fut',
+    stopping: 'Konténer: leáll',
+    error: 'Konténer: hiba',
+};
+
+const isContainerRunning = computed(
+    () => props.project.container_status === 'running',
+);
+const isContainerTransitioning = computed(
+    () =>
+        props.project.container_status === 'starting' ||
+        props.project.container_status === 'stopping',
+);
+const containerBadgeVariant = computed(() => {
+    if (props.project.container_status === 'error') return 'destructive';
+    if (props.project.container_status === 'running') return 'default';
+    return 'outline';
+});
+
+function startSandbox(): void {
+    router.post(
+        projects.sandbox.start(props.project.name).url,
+        {},
+        { preserveScroll: true },
+    );
+}
+
+function stopSandbox(): void {
+    router.post(
+        projects.sandbox.stop(props.project.name).url,
+        {},
+        { preserveScroll: true },
+    );
+}
+
+// While the container is coming up or going down, refresh the project so the
+// badge reflects what the queue job settled on, without a manual reload.
+let poll: ReturnType<typeof setInterval> | null = null;
+onMounted(() => {
+    poll = setInterval(() => {
+        if (props.sandbox_enabled && isContainerTransitioning.value) {
+            router.reload({ only: ['project'] });
+        }
+    }, 2500);
+});
+onUnmounted(() => {
+    if (poll !== null) {
+        clearInterval(poll);
+    }
+});
+
 function formatDate(value: string | null): string {
     return value ? new Date(value).toLocaleString('hu-HU') : '—';
 }
@@ -121,9 +188,38 @@ function formatDate(value: string | null): string {
                         :exists="project.exists"
                         show-healthy
                     />
+                    <Badge
+                        v-if="sandbox_enabled"
+                        :variant="containerBadgeVariant"
+                    >
+                        <Loader2
+                            v-if="isContainerTransitioning"
+                            class="size-3 animate-spin"
+                        />
+                        {{ containerLabels[project.container_status] }}
+                    </Badge>
                 </div>
             </div>
             <div class="flex shrink-0 items-center gap-1">
+                <Button
+                    v-if="sandbox_enabled && !isContainerRunning"
+                    variant="outline"
+                    size="sm"
+                    :disabled="isContainerTransitioning"
+                    @click="startSandbox"
+                >
+                    <Play class="size-4" />
+                    Indítás
+                </Button>
+                <Button
+                    v-if="sandbox_enabled && isContainerRunning"
+                    variant="outline"
+                    size="sm"
+                    @click="stopSandbox"
+                >
+                    <Square class="size-4" />
+                    Leállítás
+                </Button>
                 <Button variant="outline" size="sm" as-child>
                     <Link :href="projects.edit(project.name).url">
                         <Pencil class="size-4" />

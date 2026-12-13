@@ -5,6 +5,9 @@ services:
             dockerfile: Dockerfile
             args:
                 WWWGROUP: '${WWWGROUP}'
+                # Host docker group GID, so the sail user can reach the mounted
+                # docker socket (DooD) used by the project sandbox.
+                DOCKER_GID: '${DOCKER_GID:-973}'
         image: 'sail-8.5/app'
         extra_hosts:
             - 'host.docker.internal:host-gateway'

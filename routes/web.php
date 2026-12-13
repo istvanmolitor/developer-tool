@@ -145,6 +145,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->parameters(['mail-addresses' => 'mailAddress']);
 
     Route::resource('projects', ProjectController::class);
+    // Start / stop the project's sandbox sidecar container (queued; plan.md II./7.1).
+    Route::post('projects/{project}/sandbox/start', [ProjectController::class, 'startSandbox'])
+        ->name('projects.sandbox.start');
+    Route::post('projects/{project}/sandbox/stop', [ProjectController::class, 'stopSandbox'])
+        ->name('projects.sandbox.stop');
     Route::get('projects/{project}/prompts', [ProjectController::class, 'prompts'])->name('projects.prompts');
     Route::post('projects/{project}/runs', [PromptRunController::class, 'store'])->name('projects.runs.store');
     // Every context (claude conversation): filterable, sortable, paginated. The

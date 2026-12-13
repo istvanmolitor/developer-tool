@@ -31,10 +31,30 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         less \
         nano \
         bash \
+        unzip \
+        sqlite3 \
         openssh-client \
+        # PHP + extensions so agents can scaffold and run PHP/Laravel projects
+        # (composer, artisan, Pest, Pint) inside the sandbox. Debian bookworm
+        # ships PHP 8.2, which Laravel 11/12 supports.
+        php-cli \
+        php-mbstring \
+        php-xml \
+        php-curl \
+        php-zip \
+        php-sqlite3 \
+        php-bcmath \
+        php-intl \
+        php-gd \
+        php-gmp \
     && apt-get -y autoremove \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Composer (the PHP dependency manager) — installed from the official installer
+# so it is current, not the distro's older package.
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer \
+    && composer --version
 
 # Claude Code CLI beégetve — pontosan ugyanaz a install.cjs minta, mint a
 # docker/8.5/Dockerfile-ban: a globálisan telepített csomag postinstallja

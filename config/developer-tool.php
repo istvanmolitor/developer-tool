@@ -157,7 +157,7 @@ return [
     */
 
     'sandbox' => [
-        'enabled' => (bool) env('DEVELOPER_TOOL_SANDBOX_ENABLED', false),
+        'enabled' => (bool) env('DEVELOPER_TOOL_SANDBOX_ENABLED', true),
         'runner_image' => env('DEVELOPER_TOOL_SANDBOX_RUNNER_IMAGE', 'project-runner:latest'),
         'state_path' => env('DEVELOPER_TOOL_SANDBOX_STATE_PATH', '/sandbox-state'),
         'state_host_path' => env('DEVELOPER_TOOL_SANDBOX_STATE_HOST_PATH'),

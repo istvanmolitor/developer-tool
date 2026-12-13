@@ -121,6 +121,17 @@ RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.5
 RUN userdel -r ubuntu
 RUN groupadd --force -g $WWWGROUP sail
 RUN useradd -ms /bin/bash --no-user-group -g $WWWGROUP -u 1337 sail
+
+# Let the sail user reach the mounted host docker socket (Docker-out-of-Docker):
+# add it to a group with the HOST docker GID (override with --build-arg DOCKER_GID
+# if the host differs). The queue worker runs as sail and drives the host daemon
+# through /var/run/docker.sock. Resolving the group by GID survives the runtime
+# uid remap that start-container does.
+ARG DOCKER_GID=973
+RUN GRP="$(getent group ${DOCKER_GID} | cut -d: -f1)"; \
+    if [ -z "$GRP" ]; then groupadd -g ${DOCKER_GID} hostdocker; GRP=hostdocker; fi; \
+    usermod -aG "$GRP" sail
+
 RUN git config --global --add safe.directory /var/www/html
 
 COPY start-container /usr/local/bin/start-container

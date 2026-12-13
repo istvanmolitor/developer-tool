@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\PromptRepository;
 use App\Repositories\Contracts\PromptRunRepository;
+use App\Services\Sandbox\ProjectSandbox;
+use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Throwable;
 
@@ -88,6 +90,21 @@ class ClaudePromptRunner
             return $this->fail($run, 'A futtatáshoz tartozó projekt már nem létezik.');
         }
 
+        // In the sandbox, a run executes inside the project's sidecar. If it is
+        // not up, bring it up automatically for this run so the chat just works
+        // (this intentionally overrides the manual-only default of plan.md II./7.3,
+        // by request — the Start/Stop buttons remain for explicit control).
+        if (config('developer-tool.sandbox.enabled') && ! $project->container_status->isRunning()) {
+            $sandbox = app(ProjectSandbox::class);
+            $up = $sandbox->up($project);
+
+            if ($up->failed()) {
+                return $this->fail($run, 'A projekt sandbox-konténerét nem sikerült elindítani: '.trim($up->errorOutput()));
+            }
+
+            $sandbox->syncStatus($project);
+        }
+
         $run->forceFill([
             'status' => PromptRunStatus::Running,
             'started_at' => now(),
@@ -95,10 +112,10 @@ class ClaudePromptRunner
         $this->promptRuns->save($run);
 
         try {
-            $result = Process::path($project->path)
-                ->env($this->environment())
-                ->timeout($this->timeout())
-                ->run($this->command($run->prompt, $context->agent, $run, $context->session_id));
+            $result = $this->execute(
+                $project,
+                $this->command($run->prompt, $context->agent, $run, $context->session_id),
+            );
         } catch (Throwable $exception) {
             return $this->fail($run, $exception->getMessage());
         }
@@ -245,6 +262,27 @@ class ClaudePromptRunner
         );
 
         return ['--agents', $json, '--agent', $slug];
+    }
+
+    /**
+     * Run the claude command for a prompt. In the sandbox it runs inside the
+     * project's sidecar container (docker exec, working dir /workspace, with the
+     * container's own mounted claude login); otherwise it runs directly in the
+     * queue container, in the project's directory — the current, non-sandboxed
+     * path (plan.md II./7, II./14 step 6).
+     *
+     * @param  list<string>  $command
+     */
+    private function execute(Project $project, array $command): ProcessResult
+    {
+        if (config('developer-tool.sandbox.enabled')) {
+            return app(ProjectSandbox::class)->exec($project, $command, $this->timeout());
+        }
+
+        return Process::path($project->path)
+            ->env($this->environment())
+            ->timeout($this->timeout())
+            ->run($command);
     }
 
     private function fail(PromptRun $run, string $message): PromptRun
