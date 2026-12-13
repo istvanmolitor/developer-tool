@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { reactive } from 'vue';
 import { Check, Save } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,36 @@ for (const question of props.questionnaire.questions) {
 const form = useForm<{ answers: Record<number, string> }>({
     answers: initialAnswers,
 });
+
+// A choice question may also be answered with free text via an "Egyéb…" (Other)
+// option. `choiceSelection` holds what the dropdown currently shows (an option,
+// the empty placeholder, or the OTHER sentinel), kept separate from the actual
+// answer in `form.answers` so a custom answer survives alongside the fixed list.
+const OTHER = '__other__';
+const choiceSelection = reactive<Record<number, string>>({});
+for (const question of props.questionnaire.questions) {
+    if (question.type === 'choice') {
+        const answer = question.answer ?? '';
+        const known = (question.options ?? []).includes(answer);
+        choiceSelection[question.id] = answer === '' ? '' : known ? answer : OTHER;
+    }
+}
+
+function onChoiceSelect(question: Question): void {
+    const selection = choiceSelection[question.id];
+
+    if (selection === OTHER) {
+        // Switching to free text: clear a previously picked option so the input
+        // starts empty, but keep an existing custom answer (re-opened draft).
+        if ((question.options ?? []).includes(form.answers[question.id])) {
+            form.answers[question.id] = '';
+        }
+        return;
+    }
+
+    // A real option (or the empty placeholder) becomes the answer directly.
+    form.answers[question.id] = selection;
+}
 
 function error(question: Question): string | undefined {
     return form.errors[`answers.${question.id}` as keyof typeof form.errors];
@@ -124,21 +155,32 @@ function submit(): void {
                             <option value="Nem">Nem</option>
                         </select>
 
-                        <select
-                            v-else-if="question.type === 'choice'"
-                            :id="`q-${question.id}`"
-                            v-model="form.answers[question.id]"
-                            class="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                            <option value="">—</option>
-                            <option
-                                v-for="option in question.options ?? []"
-                                :key="option"
-                                :value="option"
+                        <template v-else-if="question.type === 'choice'">
+                            <select
+                                :id="`q-${question.id}`"
+                                v-model="choiceSelection[question.id]"
+                                class="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                @change="onChoiceSelect(question)"
                             >
-                                {{ option }}
-                            </option>
-                        </select>
+                                <option value="">—</option>
+                                <option
+                                    v-for="option in question.options ?? []"
+                                    :key="option"
+                                    :value="option"
+                                >
+                                    {{ option }}
+                                </option>
+                                <option :value="OTHER">Egyéb…</option>
+                            </select>
+                            <Input
+                                v-if="choiceSelection[question.id] === OTHER"
+                                :id="`q-${question.id}-other`"
+                                v-model="form.answers[question.id]"
+                                type="text"
+                                placeholder="Saját válasz…"
+                                :aria-label="`${question.label} – egyéb válasz`"
+                            />
+                        </template>
 
                         <Input
                             v-else

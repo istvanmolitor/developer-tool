@@ -29,6 +29,12 @@ services:
             - '.:/var/www/html'
             - '${DEVELOPER_TOOL_PROJECTS_HOST_PATH:-../projects}:/projects'
             - 'claude-config:/home/sail/.claude'
+            # The web container runs supervisord (php serve + scheduler) but must
+            # NOT run a queue worker — only the dedicated `queue` service has the
+            # docker socket for the sandbox. This mount drops the queue-less
+            # supervisord.conf in without an image rebuild. (The `queue` service
+            # overrides `command:`, so it never reads this file.)
+            - './docker/8.5/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf'
         networks:
             - sail
         depends_on:
