@@ -81,6 +81,52 @@ class ImapMailFetcher
     }
 
     /**
+     * Delete every message from the server folder in one pass, then expunge, so
+     * the whole mailbox is emptied with a single connection instead of one per
+     * message. Returns how many messages the folder held.
+     *
+     * @throws RuntimeException When the server refused the deletion.
+     */
+    public function deleteAll(Mailbox $mailbox): int
+    {
+        $connection = $this->connect($mailbox, readOnly: false);
+
+        // Start from a clean error stack, so below only this deletion's errors are left.
+        imap_errors();
+
+        try {
+            $count = imap_num_msg($connection);
+
+            // imap_num_msg() returns false on failure; either way there is nothing to delete.
+            if ($count === false || $count <= 0) {
+                return 0;
+            }
+
+            // "1:*" flags the whole folder by message sequence number; expunge then
+            // removes the flagged messages for good.
+            imap_delete($connection, '1:*');
+            imap_expunge($connection);
+
+            // imap_delete() cannot report a refusal through its return value,
+            // so the extension's error stack is what tells us it failed.
+            $errors = imap_errors() ?: [];
+
+            if ($errors !== []) {
+                throw new RuntimeException(
+                    "Nem sikerült törölni a leveleket az IMAP szerveren ({$mailbox->name}): ".implode(' ', $errors)
+                );
+            }
+
+            return $count;
+        } finally {
+            imap_close($connection);
+            // Drain the extension's error/alert stacks so they don't surface as notices.
+            imap_errors();
+            imap_alerts();
+        }
+    }
+
+    /**
      * The c-client mailbox reference, e.g. `{mail.example.com:993/imap/ssl}INBOX`.
      */
     public function mailboxReference(Mailbox $mailbox): string

@@ -116,6 +116,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // The mailbox's incoming and outgoing mail, each on its own page.
     Route::get('mailboxes/{mailbox}/incoming', [MailboxController::class, 'incoming'])->name('mailboxes.incoming');
     Route::get('mailboxes/{mailbox}/outgoing', [MailboxController::class, 'outgoing'])->name('mailboxes.outgoing');
+    // Empty the mailbox: delete every incoming message from the server and the stored copies.
+    Route::delete('mailboxes/{mailbox}/incoming', [MailboxController::class, 'destroyIncoming'])->name('mailboxes.destroyIncoming');
     // Download the mailbox's new messages from its IMAP server.
     Route::post('mailboxes/{mailbox}/fetch', [MailboxController::class, 'fetch'])->name('mailboxes.fetch');
     Route::resource('mailboxes.emails', IncomingEmailController::class)

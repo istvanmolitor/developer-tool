@@ -241,6 +241,46 @@ test('an incoming email is kept when the IMAP server refuses to delete it', func
     $this->assertModelExists($email);
 });
 
+test('every incoming email of a mailbox can be deleted at once, emptying the server too', function () {
+    $mailbox = Mailbox::factory()->create();
+    IncomingEmail::factory()->count(3)->for($mailbox)->create();
+    $otherMailbox = Mailbox::factory()->create();
+    $kept = IncomingEmail::factory()->for($otherMailbox)->create();
+
+    $this->mock(ImapMailFetcher::class)
+        ->shouldReceive('deleteAll')
+        ->once()
+        ->withArgs(fn (Mailbox $given) => $given->is($mailbox))
+        ->andReturn(3);
+
+    $response = $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
+        ->delete(route('mailboxes.destroyIncoming', $mailbox))
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
+
+    assertToast($response, '3 levél törölve a postafiókból és a szerverről is.');
+    expect($mailbox->incomingEmails()->count())->toBe(0);
+    $this->assertModelExists($kept);
+});
+
+test('emptying a mailbox keeps the emails when the IMAP server refuses', function () {
+    $mailbox = Mailbox::factory()->create();
+    IncomingEmail::factory()->count(2)->for($mailbox)->create();
+
+    $this->mock(ImapMailFetcher::class)
+        ->shouldReceive('deleteAll')
+        ->once()
+        ->andThrow(new RuntimeException('Nem sikerült törölni a leveleket az IMAP szerveren.'));
+
+    $response = $this->actingAs(User::factory()->create())
+        ->from(route('mailboxes.incoming', $mailbox))
+        ->delete(route('mailboxes.destroyIncoming', $mailbox))
+        ->assertRedirect(route('mailboxes.incoming', $mailbox));
+
+    assertToast($response, 'Nem sikerült törölni a leveleket az IMAP szerveren.', 'error');
+    expect($mailbox->incomingEmails()->count())->toBe(2);
+});
+
 test('an incoming email cannot be deleted through another mailbox', function () {
     $email = IncomingEmail::factory()->create();
 

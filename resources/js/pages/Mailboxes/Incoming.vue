@@ -10,6 +10,7 @@ import {
     Trash2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import MailboxController from '@/actions/App/Http/Controllers/MailboxController';
 import FilterSelect from '@/components/FilterSelect.vue';
 import Heading from '@/components/Heading.vue';
 import ListSearchInput from '@/components/ListSearchInput.vue';
@@ -87,6 +88,7 @@ const readOptions = [
 ];
 
 const fetching = ref(false);
+const deletingAll = ref(false);
 const readingEmailId = ref<number | null>(null);
 
 const canAgentRead = computed(
@@ -161,6 +163,27 @@ async function destroyEmail(email: IncomingEmail): Promise<void> {
     );
 }
 
+/**
+ * Empty the whole mailbox: every incoming message goes from the mailbox and the
+ * levelezőszerver alike. Guarded by a confirmation because it cannot be undone.
+ */
+async function destroyAll(): Promise<void> {
+    const confirmed = await confirm({
+        title: 'Törlöd az összes levelet?',
+        description: `A postafiók mind a(z) ${props.incomingEmailsCount} bejövő levele véglegesen törlődik a postafiókból és a levelezőszerverről is. Ez a művelet nem vonható vissza.`,
+    });
+
+    if (!confirmed) {
+        return;
+    }
+
+    router.delete(MailboxController.destroyIncoming(props.mailbox.id).url, {
+        preserveScroll: true,
+        onStart: () => (deletingAll.value = true),
+        onFinish: () => (deletingAll.value = false),
+    });
+}
+
 function formatDate(value: string | null): string {
     return value ? new Date(value).toLocaleString('hu-HU') : '—';
 }
@@ -172,10 +195,23 @@ function formatDate(value: string | null): string {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading title="Bejövő levelek" :description="mailbox.name" />
-            <Button size="sm" :disabled="fetching" @click="fetchMail">
-                <Download class="size-4" />
-                {{ fetching ? 'Letöltés…' : 'Levelek letöltése' }}
-            </Button>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    v-if="incomingEmailsCount > 0"
+                    size="sm"
+                    variant="outline"
+                    class="text-destructive hover:text-destructive"
+                    :disabled="deletingAll"
+                    @click="destroyAll"
+                >
+                    <Trash2 class="size-4" />
+                    {{ deletingAll ? 'Törlés…' : 'Postafiók kiürítése' }}
+                </Button>
+                <Button size="sm" :disabled="fetching" @click="fetchMail">
+                    <Download class="size-4" />
+                    {{ fetching ? 'Letöltés…' : 'Levelek letöltése' }}
+                </Button>
+            </div>
         </div>
 
         <MailboxTabs

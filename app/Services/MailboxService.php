@@ -111,6 +111,36 @@ class MailboxService
     }
 
     /**
+     * Empty a mailbox: delete every incoming message from the IMAP server, then
+     * drop the downloaded copies with their attachments. The server folder is
+     * cleared first — same ordering and reasoning as {@see deleteIncoming()}: if
+     * the server cannot be emptied, nothing is deleted here either. Each copy is
+     * removed through its model (in chunks, so a large mailbox is not loaded at
+     * once) so attachment files and the search index are cleaned up per message.
+     *
+     * @return int The number of downloaded messages deleted.
+     *
+     * @throws RuntimeException When the messages on the server could not be deleted.
+     */
+    public function deleteAllIncoming(Mailbox $mailbox): int
+    {
+        $this->fetcher->deleteAll($mailbox);
+
+        $deleted = 0;
+
+        $mailbox->incomingEmails()
+            ->with('attachments')
+            ->chunkById(100, function ($emails) use (&$deleted): void {
+                foreach ($emails as $email) {
+                    $this->incomingEmails->delete($email);
+                    $deleted++;
+                }
+            });
+
+        return $deleted;
+    }
+
+    /**
      * Have the mailbox's agent read the message: queue a prompt run with the
      * message on the mailbox's project and mark the message as read.
      *

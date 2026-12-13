@@ -115,6 +115,26 @@ class MailboxController extends Controller
     }
 
     /**
+     * Empty the mailbox: delete every incoming message from the IMAP server and
+     * from the downloaded copies alike. When the server copies cannot be removed,
+     * nothing is deleted here either.
+     */
+    public function destroyIncoming(Mailbox $mailbox, MailboxService $mailboxes): RedirectResponse
+    {
+        try {
+            $deleted = $mailboxes->deleteAllIncoming($mailbox);
+
+            $this->toast("{$deleted} levél törölve a postafiókból és a szerverről is.");
+        } catch (RuntimeException $exception) {
+            report($exception);
+
+            $this->toast($exception->getMessage(), 'error');
+        }
+
+        return back();
+    }
+
+    /**
      * The mailbox's outgoing mail (sent and drafts) from the search index, newest
      * first, filterable by text and paginated.
      */
