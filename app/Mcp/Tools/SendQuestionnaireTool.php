@@ -43,7 +43,7 @@ class SendQuestionnaireTool extends LoggedTool
 
         return Response::json([
             'message' => "A kérdőív kiküldve a(z) {$questionnaire->recipientEmail()} címre. Ha épp egy emberrel chatelsz, add meg neki a fill_url linket a válaszodban, hogy ott helyben ki tudja tölteni — ne sorold fel újra a kérdéseket.",
-            'fill_url' => route('questionnaire.fill', $questionnaire->token),
+            'fill_url' => $questionnaire->fillUrl(),
             'questionnaire' => $questionnaire->toDisplayArray(),
         ]);
     }

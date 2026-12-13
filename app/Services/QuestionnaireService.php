@@ -143,7 +143,7 @@ class QuestionnaireService
     {
         $mailbox = $this->resolveMailbox($questionnaire);
 
-        $link = route('questionnaire.fill', $questionnaire->token);
+        $link = $questionnaire->fillUrl();
         $body = $this->invitationBody($questionnaire, $link);
 
         $this->mailboxes->send($mailbox, (string) $questionnaire->recipientEmail(), $questionnaire->title, $body);

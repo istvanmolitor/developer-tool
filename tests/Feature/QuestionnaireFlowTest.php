@@ -13,6 +13,19 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
+test('the fill link is built against APP_URL, not the request host', function () {
+    // Questionnaires are created/sent from agent (MCP) runs whose request arrives
+    // on the internal sandbox host (host.docker.internal). The emailed link must
+    // still point at the human-reachable APP_URL host, not that internal one.
+    config(['app.url' => 'https://devtool.example.test']);
+
+    $questionnaire = Questionnaire::factory()->sent()->create();
+
+    expect($questionnaire->fillUrl())
+        ->toBe('https://devtool.example.test/q/'.$questionnaire->token)
+        ->not->toContain('host.docker.internal');
+});
+
 test('an external recipient can open the fill-in form with the token', function () {
     $questionnaire = Questionnaire::factory()->sent()->create();
     $questionnaire->questions()->create(['label' => 'Mi a cél?', 'position' => 0]);

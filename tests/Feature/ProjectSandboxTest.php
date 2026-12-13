@@ -28,6 +28,7 @@ beforeEach(function () {
         'developer-tool.projects_path' => '/projects',
         'developer-tool.projects_host_path' => '/host/projects',
         'developer-tool.claude.config_dir' => $this->loginDir,
+        'developer-tool.claude.home' => '/home/sail',
     ]);
 });
 
@@ -172,6 +173,11 @@ test('a run auto-starts the sidecar and executes claude inside it', function () 
     Process::assertRan(fn ($process) => in_array('up', (array) $process->command, true));
     Process::assertRan(fn ($process) => in_array('exec', (array) $process->command, true)
         && in_array('claude', (array) $process->command, true));
+
+    // Every docker call points DOCKER_CONFIG at a sail-readable dir, so the
+    // sail-uid queue worker (HOME=/root) can still discover the compose plugin.
+    Process::assertRan(fn ($process) => in_array('compose', (array) $process->command, true)
+        && ($process->environment['DOCKER_CONFIG'] ?? null) === '/home/sail/.docker');
 });
 
 test('a run fails cleanly when the sidecar cannot be started', function () {

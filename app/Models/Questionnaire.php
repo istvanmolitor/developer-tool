@@ -159,6 +159,19 @@ class Questionnaire extends Model
     }
 
     /**
+     * The absolute fill-in link, always built against the configured APP_URL
+     * rather than the current request host. Questionnaires are created and sent
+     * from agent (MCP) runs whose request arrives on the internal sandbox host
+     * (host.docker.internal); letting {@see route()} inherit that host would email
+     * recipients a link their browser cannot resolve. Pinning it to app.url keeps
+     * the link reachable from a human's browser.
+     */
+    public function fillUrl(): string
+    {
+        return rtrim((string) config('app.url'), '/').route('questionnaire.fill', $this->token, false);
+    }
+
+    /**
      * The recipient as a known user, when a user exists with that e-mail address
      * (who must then log in to fill the form in). Resolved once and memoized.
      */

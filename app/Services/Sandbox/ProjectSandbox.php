@@ -177,7 +177,7 @@ class ProjectSandbox
         $root = rtrim((string) config('developer-tool.sandbox.state_path'), '/');
         $composeFile = $root.'/'.$slug.'/docker-compose.yml';
 
-        return Process::timeout(120)->run([
+        return Process::timeout(120)->env($this->dockerEnv())->run([
             'docker', 'compose',
             '-f', $composeFile,
             '-p', 'sandbox-'.$slug,
@@ -244,12 +244,34 @@ class ProjectSandbox
      */
     private function compose(Project $project, array $arguments, int $timeout): ProcessResult
     {
-        return Process::timeout($timeout)->run([
+        return Process::timeout($timeout)->env($this->dockerEnv())->run([
             'docker', 'compose',
             '-f', $this->composeFile($project),
             '-p', $this->composeProject($project),
             ...$arguments,
         ]);
+    }
+
+    /**
+     * Environment for every `docker` invocation. The queue worker runs these as
+     * the sail user but inherits HOME=/root (leaked from supervisor), so the
+     * docker CLI tries to read /root/.docker — which sail cannot. That both prints
+     * a "permission denied" config warning AND aborts CLI-plugin discovery, so
+     * `docker compose` is no longer recognised and `docker compose -f …` parses as
+     * bare `docker -f …` ("unknown shorthand flag: 'f'"), failing every sandbox
+     * up/exec/stop. Pointing DOCKER_CONFIG at a sail-readable directory
+     * (the claude home's .docker) restores plugin discovery and silences the
+     * warning. Left untouched outside the container, where HOME is already correct.
+     *
+     * @return array<string, string>
+     */
+    private function dockerEnv(): array
+    {
+        $home = (string) config('developer-tool.claude.home');
+
+        return $home === ''
+            ? []
+            : ['DOCKER_CONFIG' => rtrim($home, '/').'/.docker'];
     }
 
     private function composeFile(Project $project): string
