@@ -19,6 +19,7 @@ use App\Repositories\Contracts\QuestionnaireRepository;
 use App\Repositories\Contracts\ScheduledTaskRepository;
 use App\Repositories\Contracts\ScheduledTaskRunRepository;
 use App\Repositories\Contracts\SettingRepository;
+use App\Repositories\Contracts\StackRepository;
 use App\Repositories\Contracts\TaskChangeRepository;
 use App\Repositories\Contracts\TaskLinkRepository;
 use App\Repositories\Contracts\TaskRepository;
@@ -39,6 +40,7 @@ use App\Repositories\Eloquent\EloquentQuestionnaireRepository;
 use App\Repositories\Eloquent\EloquentScheduledTaskRepository;
 use App\Repositories\Eloquent\EloquentScheduledTaskRunRepository;
 use App\Repositories\Eloquent\EloquentSettingRepository;
+use App\Repositories\Eloquent\EloquentStackRepository;
 use App\Repositories\Eloquent\EloquentTaskChangeRepository;
 use App\Repositories\Eloquent\EloquentTaskLinkRepository;
 use App\Repositories\Eloquent\EloquentTaskRepository;
@@ -76,6 +78,7 @@ class RepositoryServiceProvider extends ServiceProvider
         AttachmentRepository::class => EloquentAttachmentRepository::class,
         DocumentRepository::class => EloquentDocumentRepository::class,
         SettingRepository::class => EloquentSettingRepository::class,
+        StackRepository::class => EloquentStackRepository::class,
         McpToolCallRepository::class => EloquentMcpToolCallRepository::class,
     ];
 }

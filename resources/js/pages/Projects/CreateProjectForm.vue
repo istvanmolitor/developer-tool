@@ -23,16 +23,30 @@ type CreateForm = {
     name: string;
     git_url: string;
     description: string;
+    stack_id: number | null;
+    stack_notes: string;
 };
 
 const props = defineProps<{
     form: InertiaForm<CreateForm>;
     projectsPath: string;
     directories: string[];
+    stacks: Array<{ id: number; name: string }>;
     cancelHref: string;
 }>();
 
 const emit = defineEmits<{ submit: [] }>();
+
+// "No stack" is a sentinel because the Select disallows an empty value.
+const NONE = 'none';
+
+const stackValue = computed<string>({
+    get: () =>
+        props.form.stack_id === null ? NONE : String(props.form.stack_id),
+    set: (value: string) => {
+        props.form.stack_id = value === NONE ? null : Number(value);
+    },
+});
 
 const modes: Array<{
     value: ProjectMode;
@@ -233,6 +247,33 @@ const activeHint = computed<string>(
                 placeholder="Miről szól ez a projekt?"
             />
             <InputError :message="form.errors.description" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+            <Label for="stack">
+                Technológiai stack
+                <span class="text-muted-foreground">(opcionális)</span>
+            </Label>
+            <Select v-model="stackValue">
+                <SelectTrigger id="stack" class="w-full">
+                    <SelectValue placeholder="Nincs megadva" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem :value="NONE">Nincs megadva</SelectItem>
+                    <SelectItem
+                        v-for="stack in stacks"
+                        :key="stack.id"
+                        :value="String(stack.id)"
+                    >
+                        {{ stack.name }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+            <p class="text-xs text-muted-foreground">
+                A kiválasztott stack bekerül a projekt CLAUDE.md-jébe, így az
+                agentek ezt a technológiát követik.
+            </p>
+            <InputError :message="form.errors.stack_id" />
         </div>
 
         <div class="flex items-center gap-2">

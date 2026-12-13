@@ -12,6 +12,7 @@ use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
@@ -35,6 +36,8 @@ class Project extends Model
         'path',
         'git_url',
         'description',
+        'stack_id',
+        'stack_notes',
     ];
 
     /**
@@ -86,6 +89,17 @@ class Project extends Model
         'is_git_repository',
         'last_modified_at',
     ];
+
+    /**
+     * The technology stack assigned to this project, if any. Its fields are
+     * written into the project's CLAUDE.md so the developing agents follow it.
+     *
+     * @return BelongsTo<Stack, $this>
+     */
+    public function stack(): BelongsTo
+    {
+        return $this->belongsTo(Stack::class);
+    }
 
     /**
      * The agent contexts (claude conversations) run against this project.

@@ -7,6 +7,7 @@ import CreateProjectForm, { type ProjectMode } from './CreateProjectForm.vue';
 const props = defineProps<{
     projects_path: string;
     directories: string[];
+    stacks: Array<{ id: number; name: string }>;
 }>();
 
 defineOptions({
@@ -24,6 +25,8 @@ const form = useForm({
     name: '',
     git_url: '',
     description: '',
+    stack_id: null as number | null,
+    stack_notes: '',
 });
 
 function submit(): void {
@@ -44,6 +47,7 @@ function submit(): void {
             :form="form"
             :projects-path="props.projects_path"
             :directories="props.directories"
+            :stacks="props.stacks"
             :cancel-href="projects.index().url"
             @submit="submit"
         />

@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Services\ProjectDatabaseProvisioner;
 use App\Services\ProjectService;
+use App\Services\ProjectStackWriter;
 use App\Services\Sandbox\ProjectSandbox;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -55,6 +56,10 @@ class ProvisionProject implements ShouldQueue
         } catch (Throwable $exception) {
             report($exception);
         }
+
+        // Now the directory exists, write the project's assigned stack into its
+        // CLAUDE.md so the developing agents follow it.
+        app(ProjectStackWriter::class)->write($this->project);
 
         // With the sandbox on, generate the project's container (compose +
         // seeded login) now, so it is ready to start. A failure must not fail

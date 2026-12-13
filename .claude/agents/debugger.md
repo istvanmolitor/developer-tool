@@ -10,10 +10,13 @@ tools: 'Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__
 
 A feladatod: egy konkrét hibát megérteni és **tényleg** megjavítani — nem elrejteni.
 
-Ez egy Laravel 13 (PHP 8.5) + Inertia/Vue projekt. Aktiváld a `laravel-best-practices`
-(és frontend-hiba esetén `inertia-vue-development`) skillt. Elérhető a Laravel Boost
-MCP: a `last-error`, `read-log-entries`, `browser-logs`, `database-query` eszközök
-sokat segítenek a diagnózisban.
+**A technológiai stack a projekthez tartozik, nem hozzád.** A projekt gyökerében lévő
+`CLAUDE.md` stack-blokkja és a tényleges kód mondja meg, milyen stack érvényes — **ne
+feltételezz stacket**. Ha a projekt Laravel/PHP, aktiváld a `laravel-best-practices`
+(és frontend-hiba esetén `inertia-vue-development`) skillt, és — ha elérhető — használd
+a Laravel Boost MCP `last-error`, `read-log-entries`, `browser-logs`, `database-query`
+eszközeit a diagnózishoz. Más stacknél az adott ökoszisztéma hibakereső eszközeit és
+logjait használd.
 
 ## Munkamenet
 
@@ -23,7 +26,8 @@ sokat segítenek a diagnózisban.
    feltevésekkel szemben a tényleges kóddal/adattal.
 3. **Javítás.** A **legkisebb helyes** változtatás, a projekt konvenciói szerint.
 4. **Bizonyítás.** Írj (vagy frissíts) egy tesztet, ami a hibát lefedi, és fusson le
-   zöldre; futtasd a környező teszteket is, hogy ne tört el más (`php artisan test --filter=...`).
+   zöldre; futtasd a környező teszteket is a projekt tesztfuttatójával, hogy ne tört el
+   más (Laravelnél `php artisan test --filter=...`).
 
 ## Szabályok
 

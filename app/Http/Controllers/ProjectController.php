@@ -12,7 +12,9 @@ use App\Models\Project;
 use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentRepository;
 use App\Repositories\Contracts\ProjectRepository;
+use App\Repositories\Contracts\StackRepository;
 use App\Services\ProjectService;
+use App\Services\ProjectStackWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,6 +27,8 @@ class ProjectController extends Controller
         private ProjectRepository $projectRepository,
         private AgentRepository $agents,
         private AgentContextRepository $agentContexts,
+        private StackRepository $stacks,
+        private ProjectStackWriter $stackWriter,
     ) {}
 
     public function index(): Response
@@ -40,6 +44,7 @@ class ProjectController extends Controller
         return Inertia::render('Projects/Create', [
             'projects_path' => $this->projects->projectsPath(),
             'directories' => $this->projects->availableDirectories(),
+            'stacks' => $this->stacks->allOrderedByName(['id', 'name']),
         ]);
     }
 
@@ -103,6 +108,7 @@ class ProjectController extends Controller
     {
         return Inertia::render('Projects/Edit', [
             'project' => $project,
+            'stacks' => $this->stacks->allOrderedByName(['id', 'name']),
         ]);
     }
 
@@ -111,6 +117,12 @@ class ProjectController extends Controller
         $validated = $request->validated();
 
         $this->projectRepository->update($project, $validated);
+
+        // Reflect the (possibly changed) stack assignment in the project's
+        // CLAUDE.md so the developing agents pick it up on their next run. The
+        // repository mutated $project in place, so reloading the relation picks
+        // up the new stack_id.
+        $this->stackWriter->write($project->load('stack'));
 
         $this->toast('Projekt frissítve.');
 

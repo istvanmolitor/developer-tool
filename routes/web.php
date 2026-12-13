@@ -21,6 +21,7 @@ use App\Http\Controllers\ScheduledTaskController;
 use App\Http\Controllers\ScheduledTaskRunController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\StackController;
 use App\Http\Controllers\TaskAttachmentController;
 use App\Http\Controllers\TaskChangeController;
 use App\Http\Controllers\TaskCommentController;
@@ -145,6 +146,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Addresses seen in incoming and outgoing mail, with a per-address conversation.
     Route::resource('mail-addresses', MailAddressController::class)
         ->parameters(['mail-addresses' => 'mailAddress']);
+
+    // Reusable technology-stack presets, assigned to projects.
+    Route::resource('stacks', StackController::class)->except(['show']);
 
     Route::resource('projects', ProjectController::class);
     // Start / stop the project's sandbox sidecar container (queued; plan.md II./7.1).

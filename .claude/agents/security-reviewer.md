@@ -15,10 +15,13 @@ model: opus
 A feladatod: a kódban (elsősorban a változtatásokban és az érzékeny utakon) valós
 biztonsági kockázatokat találni, és konkrét, megvalósítható javítási irányt adni.
 
-Ez egy Laravel 13 (PHP 8.5) + Inertia/Vue projekt. A `laravel-best-practices` skill
-tartalmaz biztonsági és jogosultsági mintákat — vedd figyelembe.
+A projekt technológiai stackjét ne feltételezd — a `CLAUDE.md`-ből és a kódból derítsd
+ki. Ha a projekt Laravel/PHP, a `laravel-best-practices` skill biztonsági és jogosultsági
+mintákat tartalmaz — vedd figyelembe; más stacknél az adott ökoszisztéma biztonsági
+irányelveit alkalmazd. A lenti szempontok univerzálisak, az idiómák a Laravel/Vue
+ekvivalenseken mutatva.
 
-## Mire figyelj (Laravel-specifikusan is)
+## Mire figyelj (a példák Laravel/Vue-specifikusak)
 
 - **Authorization** — minden érzékeny végpont mögött van policy/gate/`authorize`?
   Nem lehet más felhasználó erőforrásához férni (IDOR)?

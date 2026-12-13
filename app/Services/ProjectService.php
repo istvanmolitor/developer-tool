@@ -13,7 +13,10 @@ use RuntimeException;
 
 class ProjectService
 {
-    public function __construct(private ProjectRepository $projects) {}
+    public function __construct(
+        private ProjectRepository $projects,
+        private ProjectStackWriter $stacks,
+    ) {}
 
     /**
      * Absolute path to the directory that contains the project directories
@@ -193,6 +196,8 @@ class ProjectService
             ],
             'path' => ['required', 'string', 'max:1024'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'stack_id' => ['nullable', 'integer', 'exists:stacks,id'],
+            'stack_notes' => ['nullable', 'string', 'max:5000'],
         ];
     }
 
@@ -236,6 +241,8 @@ class ProjectService
             'path' => $validated['path'],
             'git_url' => $gitUrl,
             'description' => $this->nullableTrimmed($validated['description'] ?? null),
+            'stack_id' => $validated['stack_id'] ?? null,
+            'stack_notes' => $this->nullableTrimmed($validated['stack_notes'] ?? null),
             'provision_status' => $needsClone
                 ? ProjectProvisionStatus::Pending
                 : ProjectProvisionStatus::Ready,
@@ -243,9 +250,15 @@ class ProjectService
         $this->projects->save($project);
 
         if ($needsClone) {
+            // The directory does not exist yet; the stack note is written once
+            // the clone finishes, in the ProvisionProject job.
             ProvisionProject::dispatch($project);
-        } elseif ($mode !== 'existing') {
-            $this->provisionDirectory($project);
+        } else {
+            if ($mode !== 'existing') {
+                $this->provisionDirectory($project);
+            }
+
+            $this->stacks->write($project);
         }
 
         return $project;

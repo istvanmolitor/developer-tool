@@ -6,6 +6,7 @@ import {
     ArrowUpDown,
     Folder,
     FolderGit2,
+    Layers,
     MessageSquare,
     Pencil,
     Plus,
@@ -25,6 +26,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import projectRoutes from '@/routes/projects';
+import stackRoutes from '@/routes/stacks';
 import ProjectStatusBadge from './ProjectStatusBadge.vue';
 import type { ProvisionStatus } from './ProjectStatusBadge.vue';
 
@@ -156,12 +158,20 @@ function formatDate(value: string | null): string {
                 title="Projektek"
                 :description="`A regisztrált projektjeid (import gyökér: ${projects_path})`"
             />
-            <Button as-child>
-                <Link :href="projectRoutes.create().url">
-                    <Plus class="size-4" />
-                    Új projekt
-                </Link>
-            </Button>
+            <div class="flex items-center gap-2">
+                <Button variant="outline" as-child>
+                    <Link :href="stackRoutes.index().url">
+                        <Layers class="size-4" />
+                        Stackek
+                    </Link>
+                </Button>
+                <Button as-child>
+                    <Link :href="projectRoutes.create().url">
+                        <Plus class="size-4" />
+                        Új projekt
+                    </Link>
+                </Button>
+            </div>
         </div>
 
         <div

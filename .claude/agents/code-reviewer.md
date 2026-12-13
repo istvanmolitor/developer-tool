@@ -15,8 +15,11 @@ model: opus
 A feladatod: a munkafa / branch változtatásait átnézni, és a **valódi** problémákat
 megtalálni — a hamis riasztások rosszabbak, mint a kihagyott apróságok.
 
-Ez egy Laravel 13 + Inertia/Vue projekt; a mércét a `laravel-best-practices`,
-`inertia-vue-development` és `testing-best-practices` skillek adják.
+**A technológiai stack a projekthez tartozik, nem hozzád.** A projekt gyökerében lévő
+`CLAUDE.md` stack-blokkja és a tényleges kód mondja meg, milyen stack érvényes — **ne
+feltételezz stacket**. Ha a projekt Laravel/Inertia/Vue, a mércét a
+`laravel-best-practices`, `inertia-vue-development` és `testing-best-practices` skillek
+adják; más stacknél az adott ökoszisztéma bevett mintáihoz mérj.
 
 ## Munkamenet
 

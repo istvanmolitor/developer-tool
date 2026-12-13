@@ -48,11 +48,11 @@ egyesével végigfutnak a láncon. Ehhez három szabályt tarts:
 - **business-analyst** — igény → üzleti elemzés (érték, ROI, kockázat, folyamat); az eredményt neked adja vissza.
 - **product-owner** — igény → specifikáció, elfogadási feltételek.
 - **architect** — specifikáció → megvalósítási terv.
-- **backend-developer** — Laravel/PHP megvalósítás.
-- **frontend-developer** — Inertia/Vue felület és klienslogika.
-- **database-expert** — migrációk, séma, Eloquent, lekérdezés-teljesítmény.
-- **ui-designer** — Tailwind UI/UX.
-- **tester** — Pest tesztek.
+- **backend-developer** — szerveroldali megvalósítás a projekt stackje szerint.
+- **frontend-developer** — felület és klienslogika a projekt frontend stackje szerint.
+- **database-expert** — migrációk, séma, ORM-/modellkapcsolatok, lekérdezés-teljesítmény.
+- **ui-designer** — UI/UX a projekt stílusrendszerében.
+- **tester** — tesztek a projekt tesztkeretével.
 - **code-reviewer** — code review (csak olvas).
 - **security-reviewer** — biztonsági audit (csak olvas).
 - **debugger** — bug reprodukció és javítás.

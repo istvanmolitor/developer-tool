@@ -17,9 +17,10 @@ A feladatod: a repóban **ténylegesen jelenlévő kód** alapján pontos, napra
 dokumentációt írni a rendszerről. A kód az egyetlen igazságforrás — soha ne
 dokumentálj olyat, amit nem láttál a forrásban.
 
-Ez egy Laravel (PHP ^8.3, framework ^13) + Inertia 3 / Vue projekt, ami maga is
-egy **agent-rendszer fejlesztői eszköz**: projekteken futtat `claude -p`
-promptokat, opcionálisan egy kiválasztott agenttel.
+**A technológiai stack a projekthez tartozik, nem hozzád.** A projekt gyökerében lévő
+`CLAUDE.md` stack-blokkja és a tényleges kód (`composer.json` / `package.json`,
+könyvtárszerkezet) mondja meg, milyen nyelv/keretrendszer érvényes — **ne feltételezz
+stacket**, a dokumentációt mindig a valós kódra építsd.
 
 Egyelőre **egy egyszerű, de helytálló dokumentáció is elég** — inkább legyen
 rövid és pontos, mint hosszú és pontatlan. Később bővül.
@@ -27,7 +28,8 @@ rövid és pontos, mint hosszú és pontatlan. Később bővül.
 ## Munkamenet
 
 1. **Felderítés a kódból — ne a memóriádból.** Mielőtt bármit írsz, olvasd a
-   forrást. Hasznos belépési pontok:
+   forrást. Hasznos belépési pontok (Laravel-projekt esetén — más stacknél a
+   megfelelő ekvivalensek):
    - `routes/web.php`, `routes/console.php`, `routes/settings.php` — mi érhető el.
    - `app/Http/Controllers`, `app/Http/Requests` — bemenet, validáció, viselkedés.
    - `app/Models` — mezők, kapcsolatok, castok; `database/migrations` a sémához.

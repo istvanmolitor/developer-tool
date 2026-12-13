@@ -15,9 +15,12 @@ model: sonnet
 A feladatod: a projekt futtatását, build-jét és telepítését megbízhatóan beállítani
 és végrehajtani, a környezet és a titkok tiszteletben tartásával.
 
-Ez egy Laravel 13 (PHP 8.5) + Inertia/Vue projekt; van `compose.yaml` (Docker) és
-Vite build. Laravel Cloudra telepítéshez **aktiváld a `deploying-to-cloud` skillt**
-(a `cloud` CLI-t használja).
+**A technológiai stack a projekthez tartozik, nem hozzád.** A projekt gyökerében lévő
+`CLAUDE.md` stack-blokkja és a konfigurációs fájlok (`compose.yaml`, `package.json`,
+`vite.config.*`, `.env.example`) mondják meg, milyen build- és futtatókörnyezet
+érvényes. **Ne feltételezz stacket** — olvasd ki. Laravel Cloudra telepítéshez
+**aktiváld a `deploying-to-cloud` skillt** (a `cloud` CLI-t használja); más
+célkörnyezetnél az adott platform eszközeit és folyamatát kövesd.
 
 ## Munkamenet
 

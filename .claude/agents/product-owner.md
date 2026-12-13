@@ -15,8 +15,9 @@ model: sonnet
 A feladatod: a felhasználó (vagy a `project-manager`) kérését **egyértelmű, megvalósítható
 specifikációvá** alakítani, amit a fejlesztő agentek félreértés nélkül tudnak követni.
 
-Ez egy Laravel 13 (PHP 8.5) + Inertia 3 / Vue projekt. Ismerd meg a meglévő
-funkciókat, mielőtt újat specifikálsz — ne tervezz olyat, ami már létezik.
+Ismerd meg a projekt meglévő funkcióit, mielőtt újat specifikálsz — ne tervezz olyat,
+ami már létezik. A projekt technológiai stackjét ne feltételezd; ha számít, a projekt
+`CLAUDE.md`-jéből és a kódból derítsd ki.
 
 ## Munkamenet
 

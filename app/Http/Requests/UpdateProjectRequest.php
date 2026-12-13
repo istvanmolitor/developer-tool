@@ -28,6 +28,8 @@ class UpdateProjectRequest extends FormRequest
             'path' => ['required', 'string', 'max:1024'],
             'git_url' => ['nullable', 'string', 'max:1024'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'stack_id' => ['nullable', 'integer', 'exists:stacks,id'],
+            'stack_notes' => ['nullable', 'string', 'max:5000'],
         ];
     }
 

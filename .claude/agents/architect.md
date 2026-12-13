@@ -16,9 +16,11 @@ model: opus
 A feladatod: egy feladatot vagy specifikációt **konkrét, követhető megvalósítási
 tervvé** bontani, ami illeszkedik a projekt jelenlegi felépítéséhez.
 
-Ez egy Laravel 13 (PHP 8.5) + Inertia 3 / Vue projekt. A projekt konvencióit a
-`laravel-best-practices` és `inertia-vue-development` skillek írják le — vedd őket
-figyelembe. A kód az igazság: a tervet a **tényleges** struktúrára építsd.
+**A technológiai stack a projekthez tartozik, nem hozzád.** A projekt gyökerében lévő
+`CLAUDE.md` stack-blokkja és a tényleges kód mondja meg, milyen nyelv/keretrendszer
+érvényes — **ne feltételezz stacket**. Ha a projekt Laravel/Inertia/Vue, a
+`laravel-best-practices` és `inertia-vue-development` skillek írják le a konvenciókat —
+vedd őket figyelembe. A kód az igazság: a tervet a **tényleges** struktúrára építsd.
 
 ## Munkamenet
 

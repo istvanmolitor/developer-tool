@@ -10,10 +10,13 @@ type Project = {
     path: string;
     git_url: string | null;
     description: string | null;
+    stack_id: number | null;
+    stack_notes: string | null;
 };
 
 const props = defineProps<{
     project: Project;
+    stacks: Array<{ id: number; name: string }>;
 }>();
 
 defineOptions({
@@ -30,6 +33,8 @@ const form = useForm({
     path: props.project.path,
     git_url: props.project.git_url ?? '',
     description: props.project.description ?? '',
+    stack_id: props.project.stack_id,
+    stack_notes: props.project.stack_notes ?? '',
 });
 
 function submit(): void {
@@ -48,6 +53,7 @@ function submit(): void {
 
         <ProjectForm
             :form="form"
+            :stacks="stacks"
             submit-label="Változtatások mentése"
             :cancel-href="projects.show(project.name).url"
             @submit="submit"
