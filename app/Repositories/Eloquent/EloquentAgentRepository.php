@@ -47,4 +47,15 @@ class EloquentAgentRepository extends EloquentRepository implements AgentReposit
     {
         return $this->newQuery()->updateOrCreate(['slug' => $slug], $attributes);
     }
+
+    public function pruneExcept(array $slugs): int
+    {
+        $stale = $this->newQuery()->whereNotIn('slug', $slugs)->get();
+
+        foreach ($stale as $agent) {
+            $agent->delete();
+        }
+
+        return $stale->count();
+    }
 }

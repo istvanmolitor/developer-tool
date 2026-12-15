@@ -48,4 +48,14 @@ interface AgentRepository extends Repository
      * @param  array<string, mixed>  $attributes
      */
     public function upsertBySlug(string $slug, array $attributes): Agent;
+
+    /**
+     * Delete every agent whose slug is NOT in the given set — the rows left
+     * behind by definition files that no longer exist. Each row is deleted
+     * through the model so database foreign keys (null/cascade) apply.
+     *
+     * @param  array<int, string>  $slugs
+     * @return int The number of agents deleted.
+     */
+    public function pruneExcept(array $slugs): int;
 }

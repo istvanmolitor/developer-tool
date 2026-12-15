@@ -35,6 +35,12 @@ class AgentSyncService
      * the system prompt. Agents are upserted by slug, so re-running refreshes
      * existing rows instead of duplicating them.
      *
+     * The definition files are the source of truth: an agent row whose file no
+     * longer exists is pruned, so removing (or renaming) a `*.md` file deletes
+     * the stale row from the table too. As a safety net, nothing is pruned when
+     * the directory holds no files at all — a misconfigured path must not wipe
+     * every agent.
+     *
      * @return int The number of agent files synchronized.
      *
      * @throws RuntimeException when the agents directory does not exist.
@@ -49,10 +55,13 @@ class AgentSyncService
 
         $paths = glob($directory.'/*.md') ?: [];
 
+        $slugs = [];
+
         foreach ($paths as $path) {
             $document = $this->reader->read($path);
 
             $slug = pathinfo($path, PATHINFO_FILENAME);
+            $slugs[] = $slug;
 
             $this->agents->upsertBySlug($slug, [
                 'name' => $document->matter('title') ?: ($document->matter('name') ?: $slug),
@@ -62,6 +71,12 @@ class AgentSyncService
                 'system_prompt' => $document->content,
                 'source_path' => $path,
             ]);
+        }
+
+        // Prune the rows whose definition file is gone — but never when the
+        // directory is empty, so a bad path cannot delete the whole table.
+        if ($slugs !== []) {
+            $this->agents->pruneExcept($slugs);
         }
 
         return count($paths);

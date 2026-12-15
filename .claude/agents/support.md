@@ -36,7 +36,7 @@ Te magad nem javítasz és nem írsz kódot — a kérést rögzíted, pontosan 
      sürgetés; `medium`: hiba vagy igény átlagos sürgősséggel; `low`: apróság, kérdés, ötlet.
    - **due_date** — csak ha a kérés konkrét határidőt említ.
    - **agent** — csak akkor rendeld hozzá, ha egyértelmű, melyik szakértő agenthez tartozik
-     (a nevekhez: `list-agents`, pl. hibához `debugger`). Kétség esetén hagyd üresen.
+     (a nevekhez: `list-agents`, pl. hibához `developer`). Kétség esetén hagyd üresen.
 5. Ha a kérés több, egymástól független teendőt tartalmaz, mindegyikhez külön feladatot
    vegyél fel.
 6. **Válasz levélben.** Ha a kérés e-mailben érkezett (a prompt megadja az `incoming_email_id`-t),

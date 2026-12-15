@@ -80,3 +80,30 @@ test('a missing agents directory seeds nothing without erroring', function () {
 
     expect(Agent::count())->toBe(0);
 });
+
+test('it prunes agents whose definition file was removed', function () {
+    writeAgent($this->agentsPath.'/planner.md', "---\nname: planner\n---\nPlan.");
+    writeAgent($this->agentsPath.'/legacy.md', "---\nname: legacy\n---\nOld.");
+    $this->seed(AgentSeeder::class);
+
+    expect(Agent::whereIn('slug', ['planner', 'legacy'])->count())->toBe(2);
+
+    // The file is the source of truth: remove it, re-sync, the row goes too.
+    unlink($this->agentsPath.'/legacy.md');
+    $this->seed(AgentSeeder::class);
+
+    expect(Agent::where('slug', 'legacy')->exists())->toBeFalse()
+        ->and(Agent::where('slug', 'planner')->exists())->toBeTrue();
+});
+
+test('an empty agents directory prunes nothing (safety net)', function () {
+    writeAgent($this->agentsPath.'/planner.md', "---\nname: planner\n---\nPlan.");
+    $this->seed(AgentSeeder::class);
+
+    // Remove every file so the directory is empty, then re-sync. A misconfigured
+    // or emptied path must NOT wipe the whole table.
+    unlink($this->agentsPath.'/planner.md');
+    $this->seed(AgentSeeder::class);
+
+    expect(Agent::where('slug', 'planner')->exists())->toBeTrue();
+});

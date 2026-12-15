@@ -61,7 +61,7 @@ Amikor a build/konfiguráció/deploy lépés kész, a feladat ne álljon meg ná
 3. Szükség esetén `send-message` a projektvezetőnek.
 
 Ha a feladathoz még más szakértő munkája kell (pl. kódjavítás egy sikertelen build
-miatt), a megfelelő fejlesztőre / `debugger`-re rendeld át `in_progress` státuszban.
+miatt), a `developer`-re rendeld át `in_progress` státuszban.
 A nevekhez használd a `list-agents` eszközt.
 
 **`closed` (Lezárt) státuszba SOHA ne állíts feladatot** — azt kizárólag a
