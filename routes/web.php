@@ -54,6 +54,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // answers and approve them (which hands them to the sending agent).
     Route::get('questionnaires', [QuestionnaireController::class, 'index'])->name('questionnaires.index');
     Route::get('questionnaires/{questionnaire}', [QuestionnaireController::class, 'show'])->name('questionnaires.show');
+    // Fill a questionnaire in-app as a logged-in user, instead of the token link
+    // e-mailed to the recipient (needs no sending-agent mailbox).
+    Route::get('questionnaires/{questionnaire}/fill', [QuestionnaireController::class, 'fill'])->name('questionnaires.fill');
+    Route::patch('questionnaires/{questionnaire}/fill', [QuestionnaireController::class, 'saveFill'])->name('questionnaires.fill.save');
+    Route::post('questionnaires/{questionnaire}/fill/submit', [QuestionnaireController::class, 'submitFill'])->name('questionnaires.fill.submit');
     Route::post('questionnaires/{questionnaire}/resend', [QuestionnaireController::class, 'resend'])->name('questionnaires.resend');
     Route::post('questionnaires/{questionnaire}/approve', [QuestionnaireController::class, 'approve'])->name('questionnaires.approve');
 

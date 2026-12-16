@@ -135,6 +135,34 @@ class QuestionnaireService
     }
 
     /**
+     * Open a questionnaire for in-app filling by a logged-in internal user, without
+     * e-mailing a link. This is the counterpart to {@see send()}: it needs no
+     * sending-agent mailbox, so a questionnaire can be filled from inside the app
+     * even when no mailbox is configured. A draft is promoted to sent so its
+     * answers become editable; a sent or answered one is left untouched; an already
+     * approved one has been handed off and cannot be reopened.
+     *
+     * @throws RuntimeException When the questionnaire has already been approved.
+     */
+    public function openForFilling(Questionnaire $questionnaire): Questionnaire
+    {
+        if ($questionnaire->status === QuestionnaireStatus::Approved) {
+            throw new RuntimeException('Egy már jóváhagyott kérdőív nem tölthető ki újra.');
+        }
+
+        if ($questionnaire->status === QuestionnaireStatus::Draft) {
+            $questionnaire->forceFill([
+                'status' => QuestionnaireStatus::Sent,
+                'sent_at' => $questionnaire->sent_at ?? now(),
+            ]);
+
+            $this->questionnaires->save($questionnaire);
+        }
+
+        return $questionnaire;
+    }
+
+    /**
      * E-mail the fill-in link to the recipient from the sending agent's mailbox.
      *
      * @throws RuntimeException When the questionnaire has no sending agent with a mailbox.

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SaveQuestionnaireAnswersRequest;
 use App\Models\Questionnaire;
+use App\Models\QuestionnaireQuestion;
 use App\Services\QuestionnaireService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -69,6 +71,86 @@ class QuestionnaireController extends Controller
             ]),
             'canApprove' => $questionnaire->status->isApprovable(),
         ]);
+    }
+
+    /**
+     * Fill the questionnaire in-app as a logged-in user, instead of the recipient
+     * following the token link e-mailed to them. Opening it readies a draft for
+     * filling (without e-mailing anything); an approved one cannot be filled and
+     * sends the user back to the review view.
+     */
+    public function fill(Questionnaire $questionnaire, QuestionnaireService $questionnaires): Response|RedirectResponse
+    {
+        try {
+            $questionnaire = $questionnaires->openForFilling($questionnaire);
+        } catch (RuntimeException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return redirect()->route('questionnaires.show', $questionnaire);
+        }
+
+        $questionnaire->load('questions');
+
+        return Inertia::render('Questionnaires/Fill', [
+            'questionnaire' => $questionnaire->toDisplayArray(),
+            'editable' => $questionnaire->status->isEditableByRecipient(),
+        ]);
+    }
+
+    /**
+     * Save the in-app answers as a draft. Nothing is acted on until submission and
+     * approval.
+     */
+    public function saveFill(SaveQuestionnaireAnswersRequest $request, Questionnaire $questionnaire, QuestionnaireService $questionnaires): RedirectResponse
+    {
+        $questionnaire->load('questions');
+
+        try {
+            $questionnaires->saveAnswers($questionnaire, $request->answers());
+        } catch (RuntimeException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return back();
+        }
+
+        $this->toast('A válaszok elmentve. Amíg be nem küldöd, bármikor módosíthatod.');
+
+        return back();
+    }
+
+    /**
+     * Submit the in-app answers: persist them and mark the questionnaire as
+     * answered, ready for approval.
+     */
+    public function submitFill(SaveQuestionnaireAnswersRequest $request, Questionnaire $questionnaire, QuestionnaireService $questionnaires): RedirectResponse
+    {
+        $questionnaire->load('questions');
+        $answers = $request->answers();
+
+        // Required questions must be answered before the form can be submitted.
+        $missing = $questionnaire->questions
+            ->filter(fn (QuestionnaireQuestion $question): bool => $question->required
+                && trim((string) ($answers[$question->id] ?? '')) === '')
+            ->mapWithKeys(fn (QuestionnaireQuestion $question): array => [
+                "answers.{$question->id}" => 'Ez a kérdés kötelező.',
+            ])
+            ->all();
+
+        if ($missing !== []) {
+            return back()->withErrors($missing);
+        }
+
+        try {
+            $questionnaires->submit($questionnaire, $answers);
+        } catch (RuntimeException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return back();
+        }
+
+        $this->toast('A válaszokat beküldted. Most már jóváhagyható.');
+
+        return redirect()->route('questionnaires.show', $questionnaire);
     }
 
     /**

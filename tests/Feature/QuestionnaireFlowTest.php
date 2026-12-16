@@ -173,6 +173,86 @@ test('an approved questionnaire link cannot be resent', function () {
     expect($questionnaire->refresh()->status)->toBe(QuestionnaireStatus::Approved);
 });
 
+test('a logged-in user can open a draft for in-app filling, which promotes it to sent without e-mail', function () {
+    Mail::fake();
+
+    $questionnaire = Questionnaire::factory()->create(); // draft, no mailbox needed
+    $questionnaire->questions()->create(['label' => 'Mi a cél?', 'position' => 0]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('questionnaires.fill', $questionnaire))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Questionnaires/Fill')
+            ->where('editable', true)
+            ->where('questionnaire.id', $questionnaire->id));
+
+    expect($questionnaire->refresh())
+        ->status->toBe(QuestionnaireStatus::Sent)
+        ->sent_at->not->toBeNull();
+
+    Mail::assertNothingSent();
+});
+
+test('the in-app fill route requires authentication', function () {
+    $questionnaire = Questionnaire::factory()->sent()->create();
+
+    $this->get(route('questionnaires.fill', $questionnaire))
+        ->assertRedirect(route('login'));
+});
+
+test('a logged-in user can save answers through the in-app route', function () {
+    $questionnaire = Questionnaire::factory()->sent()->create();
+    $question = $questionnaire->questions()->create(['label' => 'Mi a cél?', 'position' => 0]);
+
+    $this->actingAs(User::factory()->create())
+        ->patch(route('questionnaires.fill.save', $questionnaire), [
+            'answers' => [$question->id => 'Belső válasz'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($question->refresh()->answer)->toBe('Belső válasz');
+    expect($questionnaire->refresh()->status)->toBe(QuestionnaireStatus::Sent);
+});
+
+test('a logged-in user can submit answers through the in-app route', function () {
+    $questionnaire = Questionnaire::factory()->sent()->create();
+    $question = $questionnaire->questions()->create(['label' => 'Mi a cél?', 'required' => true, 'position' => 0]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('questionnaires.fill.submit', $questionnaire), [
+            'answers' => [$question->id => 'Kész'],
+        ])->assertRedirect(route('questionnaires.show', $questionnaire));
+
+    expect($questionnaire->refresh())
+        ->status->toBe(QuestionnaireStatus::Answered)
+        ->answered_at->not->toBeNull();
+});
+
+test('the in-app submit enforces required questions', function () {
+    $questionnaire = Questionnaire::factory()->sent()->create();
+    $question = $questionnaire->questions()->create(['label' => 'Kötelező?', 'required' => true, 'position' => 0]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('questionnaires.fill.submit', $questionnaire), [
+            'answers' => [$question->id => '   '],
+        ])->assertSessionHasErrors("answers.{$question->id}");
+
+    expect($questionnaire->refresh()->status)->toBe(QuestionnaireStatus::Sent);
+});
+
+test('an approved questionnaire cannot be filled in-app and redirects to the review page', function () {
+    $agent = Agent::factory()->create();
+    $questionnaire = Questionnaire::factory()->fromAgent($agent)->create([
+        'status' => QuestionnaireStatus::Approved,
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('questionnaires.fill', $questionnaire))
+        ->assertRedirect(route('questionnaires.show', $questionnaire));
+
+    expect($questionnaire->refresh()->status)->toBe(QuestionnaireStatus::Approved);
+});
+
 test('the internal review page lists and shows questionnaires', function () {
     $user = User::factory()->create();
     $questionnaire = Questionnaire::factory()->answered()->create();

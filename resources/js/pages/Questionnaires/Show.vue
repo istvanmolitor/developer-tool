@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Bot, Check, FolderGit2, ListTodo, Mail, MessagesSquare, Send } from '@lucide/vue';
+import { Bot, Check, FolderGit2, ListTodo, Mail, MessagesSquare, PencilLine, Send } from '@lucide/vue';
 import Heading from '@/components/Heading.vue';
 import { useConfirm } from '@/composables/useConfirm';
 import { Badge, type BadgeVariants } from '@/components/ui/badge';
@@ -197,6 +197,16 @@ function statusVariant(status: string): BadgeVariants['variant'] {
         </Card>
 
         <div class="flex max-w-3xl flex-wrap items-center gap-3">
+            <Button
+                v-if="questionnaire.status !== 'approved'"
+                variant="outline"
+                as-child
+            >
+                <Link :href="questionnaires.fill(questionnaire.id).url">
+                    <PencilLine class="size-4" />
+                    {{ questionnaire.status === 'answered' ? 'Válaszok szerkesztése' : 'Kitöltés' }}
+                </Link>
+            </Button>
             <Button v-if="canApprove" :disabled="form.processing" @click="approve">
                 <Check class="size-4" />
                 {{ form.processing ? 'Jóváhagyás…' : 'Jóváhagyás és átadás az agentnek' }}
