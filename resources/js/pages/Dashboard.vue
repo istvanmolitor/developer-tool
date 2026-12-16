@@ -55,6 +55,8 @@ const props = defineProps<{
     taskStats: {
         total: number;
         in_progress: number;
+        open: number;
+        done: number;
     };
     costStats: {
         daily: CostWindow;
@@ -66,6 +68,15 @@ const costWindows = computed(() => [
     { key: 'daily', label: 'Ma', window: props.costStats.daily },
     { key: 'weekly', label: 'Ezen a héten', window: props.costStats.weekly },
 ]);
+
+/** Percentage of tasks completed (done + closed), rounded. */
+const taskDonePercent = computed(() => {
+    if (props.taskStats.total <= 0) {
+        return 0;
+    }
+
+    return Math.round((props.taskStats.done / props.taskStats.total) * 100);
+});
 
 /** How full the limit is, capped at 100% so the bar never overflows. */
 function usedPercent(window: CostWindow): number {
@@ -93,7 +104,7 @@ defineOptions({
     },
 });
 
-usePoll(4000, { only: ['promptQueue', 'chat', 'costStats'] });
+usePoll(4000, { only: ['promptQueue', 'chat', 'costStats', 'taskStats'] });
 
 // Ticks every second so the elapsed time of a running prompt counts up live.
 const now = ref(Date.now());
@@ -337,24 +348,58 @@ function elapsed(since: string | null): string {
                         </Button>
                     </template>
                 </DashboardCardHeader>
-                <CardContent class="flex gap-6 py-4">
-                    <div class="flex flex-col gap-1">
-                        <span class="text-xs text-muted-foreground">
-                            Összes
-                        </span>
-                        <span class="text-2xl leading-none font-bold">
-                            {{ taskStats.total }}
-                        </span>
+                <CardContent class="flex flex-col gap-4 py-4">
+                    <div class="flex gap-6">
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs text-muted-foreground">
+                                Összes
+                            </span>
+                            <span class="text-2xl leading-none font-bold">
+                                {{ taskStats.total }}
+                            </span>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs text-muted-foreground">
+                                Nyitott
+                            </span>
+                            <span class="text-2xl leading-none font-bold">
+                                {{ taskStats.open }}
+                            </span>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="text-xs text-muted-foreground">
+                                Folyamatban
+                            </span>
+                            <span
+                                class="text-2xl leading-none font-bold text-ai-foreground"
+                            >
+                                {{ taskStats.in_progress }}
+                            </span>
+                        </div>
                     </div>
-                    <div class="flex flex-col gap-1">
-                        <span class="text-xs text-muted-foreground">
-                            Folyamatban
-                        </span>
-                        <span
-                            class="text-2xl leading-none font-bold text-ai-foreground"
+                    <div class="flex flex-col gap-1.5">
+                        <div
+                            class="flex items-center justify-between text-xs text-muted-foreground"
                         >
-                            {{ taskStats.in_progress }}
-                        </span>
+                            <span>Kész</span>
+                            <span>
+                                {{ taskStats.done }} / {{ taskStats.total }} ·
+                                {{ taskDonePercent }}%
+                            </span>
+                        </div>
+                        <div
+                            class="h-2 w-full overflow-hidden rounded-full bg-muted"
+                            role="progressbar"
+                            :aria-valuenow="taskDonePercent"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-label="Elkészült feladatok aránya"
+                        >
+                            <div
+                                class="h-full rounded-full bg-primary transition-all"
+                                :style="{ width: `${taskDonePercent}%` }"
+                            />
+                        </div>
                     </div>
                 </CardContent>
             </Card>

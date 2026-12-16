@@ -185,9 +185,13 @@ class EloquentTaskRepository extends EloquentRepository implements TaskRepositor
 
     public function dashboardCounts(): array
     {
+        $finished = [TaskStatus::Done->value, TaskStatus::Closed->value];
+
         return [
             'total' => $this->newQuery()->count(),
             'in_progress' => $this->newQuery()->where('status', TaskStatus::InProgress)->count(),
+            'open' => $this->newQuery()->whereNotIn('status', $finished)->count(),
+            'done' => $this->newQuery()->whereIn('status', $finished)->count(),
         ];
     }
 }
