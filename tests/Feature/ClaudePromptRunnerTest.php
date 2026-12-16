@@ -401,6 +401,56 @@ test('a run in a new context starts a new session', function () {
     Process::assertRan(fn ($process) => ! in_array('--resume', $process->command, true));
 });
 
+test('a run whose stored session no longer exists retries once as a fresh session', function () {
+    Process::fake([
+        '*' => function ($process) {
+            // Resuming the stored session fails because it is gone (pruned, or
+            // orphaned by a config move).
+            if (in_array('--resume', (array) $process->command, true)) {
+                return Process::result(
+                    output: '',
+                    errorOutput: 'No conversation found with session ID: session-gone',
+                    exitCode: 1,
+                );
+            }
+
+            // The fallback run (no --resume) starts a fresh session and succeeds.
+            return Process::result(
+                output: json_encode(['result' => 'fresh start', 'session_id' => 'session-new']),
+                exitCode: 0,
+            );
+        },
+    ]);
+
+    $run = PromptRun::factory()->inContext([
+        'project_id' => $this->alpha->id,
+        'session_id' => 'session-gone',
+    ])->create();
+
+    app(ClaudePromptRunner::class)->run($run);
+
+    expect($run->fresh()->status)->toBe(PromptRunStatus::Completed)
+        ->and($run->fresh()->output)->toBe('fresh start')
+        // The context is re-pointed at the new session for subsequent runs.
+        ->and($run->agentContext->fresh()->session_id)->toBe('session-new');
+
+    Process::assertRan(fn ($process) => in_array('--resume', (array) $process->command, true));
+    Process::assertRan(fn ($process) => ! in_array('--resume', (array) $process->command, true));
+});
+
+test('a run whose session resumes normally does not retry', function () {
+    Process::fake([
+        '*' => Process::result(output: json_encode(['result' => 'resumed', 'session_id' => 'session-abc']), exitCode: 0),
+    ]);
+    $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id, 'session_id' => 'session-abc'])->create();
+
+    app(ClaudePromptRunner::class)->run($run);
+
+    // A successful resume must run claude exactly once — no needless second run.
+    Process::assertRanTimes(fn () => true, 1);
+    expect($run->fresh()->output)->toBe('resumed');
+});
+
 test('queueAgent runs each prompt in a context of its own', function () {
     Queue::fake();
     $agent = Agent::factory()->create();

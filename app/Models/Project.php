@@ -35,6 +35,7 @@ class Project extends Model
         'name',
         'path',
         'git_url',
+        'legacy_git_url',
         'description',
         'stack_id',
         'stack_notes',

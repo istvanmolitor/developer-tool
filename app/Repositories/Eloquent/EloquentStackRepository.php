@@ -28,4 +28,15 @@ class EloquentStackRepository extends EloquentRepository implements StackReposit
             ->orderBy('name')
             ->get();
     }
+
+    public function resolveByNameOrId(string $identifier): ?Stack
+    {
+        return $this->newQuery()
+            ->where('name', $identifier)
+            ->when(
+                is_numeric($identifier),
+                fn ($query) => $query->orWhere('id', (int) $identifier),
+            )
+            ->first();
+    }
 }

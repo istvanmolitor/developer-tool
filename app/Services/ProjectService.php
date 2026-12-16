@@ -7,6 +7,7 @@ use App\Jobs\ProvisionProject;
 use App\Models\Project;
 use App\Repositories\Contracts\ProjectRepository;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -123,7 +124,9 @@ class ProjectService
      * (the web form and the `create-project` MCP tool share this).
      *
      * `existing` takes the name from the directory, `git` from the explicit
-     * name or else the repository URL, `new` only from the explicit name.
+     * name or else the repository URL, `new` and `modernize` only from the
+     * explicit name (a modernize project is named explicitly, never derived
+     * from the legacy repository URL).
      *
      * @param  array<string, mixed>  $input
      * @return array{name: string, path: string}
@@ -159,7 +162,7 @@ class ProjectService
     public function creationRules(mixed $mode): array
     {
         return [
-            'mode' => ['required', Rule::in(['existing', 'new', 'git'])],
+            'mode' => ['required', Rule::in(['existing', 'new', 'git', 'modernize'])],
             'name' => [
                 'required',
                 'string',
@@ -173,7 +176,7 @@ class ProjectService
                 // A folder that is created (mkdir) or cloned into must not
                 // already exist on disk.
                 Rule::when(
-                    in_array($mode, ['new', 'git'], true),
+                    in_array($mode, ['new', 'git', 'modernize'], true),
                     [fn ($attribute, $value, $fail) => is_string($value) && $this->directoryExists($value)
                         && $fail('Ez a mappa már létezik a projektek könyvtárában.')],
                 ),
@@ -194,9 +197,22 @@ class ProjectService
                 fn ($attribute, $value, $fail) => is_string($value) && ! $this->isAllowedGitUrl(trim($value))
                     && $fail('Csak https://, ssh:// vagy user@host:útvonal formátumú git link adható meg.'),
             ],
+            // The legacy repository a modernization project is rewritten from: it
+            // is cloned into the new project's read-only `legacy/` folder. Only
+            // `modernize` mode uses (and requires) it; validated like `git_url`.
+            'legacy_git_url' => [
+                $mode === 'modernize' ? 'required' : 'nullable',
+                'string',
+                'max:1024',
+                fn ($attribute, $value, $fail) => is_string($value) && trim($value) !== ''
+                    && ! $this->isAllowedGitUrl(trim($value))
+                    && $fail('Csak https://, ssh:// vagy user@host:útvonal formátumú git link adható meg.'),
+            ],
             'path' => ['required', 'string', 'max:1024'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'stack_id' => ['nullable', 'integer', 'exists:stacks,id'],
+            // A modernization project is rebuilt from scratch in a target stack,
+            // so the stack is mandatory there; optional in every other mode.
+            'stack_id' => [$mode === 'modernize' ? 'required' : 'nullable', 'integer', 'exists:stacks,id'],
             'stack_notes' => ['nullable', 'string', 'max:5000'],
         ];
     }
@@ -211,6 +227,8 @@ class ProjectService
             'name.required' => 'Adj meg egy mappanevet (git link esetén a név a repóból is származhat).',
             'directory.required' => 'Válassz egy meglévő mappát.',
             'directory.in' => 'A kiválasztott mappa nem érhető el.',
+            'legacy_git_url.required' => 'Add meg a modernizálandó (legacy) rendszer git linkjét.',
+            'stack_id.required' => 'Válassz cél-stacket a modernizációhoz.',
         ];
     }
 
@@ -230,28 +248,34 @@ class ProjectService
     {
         $mode = $validated['mode'];
         $gitUrl = $mode === 'git' ? $this->nullableTrimmed($validated['git_url'] ?? null) : null;
+        // A modernization project clones the legacy source into its `legacy/`
+        // folder; the project root itself starts empty and is rewritten later.
+        $legacyGitUrl = $mode === 'modernize' ? $this->nullableTrimmed($validated['legacy_git_url'] ?? null) : null;
 
-        // A clone is the only slow/failure-prone step; everything else is an
-        // instant mkdir (or nothing, for `existing`).
-        $needsClone = $gitUrl !== null;
+        // Any clone (the project itself, or a modernization's legacy reference)
+        // is the only slow/failure-prone step; everything else is an instant
+        // mkdir (or nothing, for `existing`).
+        $needsProvisioning = $gitUrl !== null || $legacyGitUrl !== null;
 
         $project = new Project;
         $project->forceFill([
             'name' => $validated['name'],
             'path' => $validated['path'],
             'git_url' => $gitUrl,
+            'legacy_git_url' => $legacyGitUrl,
             'description' => $this->nullableTrimmed($validated['description'] ?? null),
             'stack_id' => $validated['stack_id'] ?? null,
             'stack_notes' => $this->nullableTrimmed($validated['stack_notes'] ?? null),
-            'provision_status' => $needsClone
+            'provision_status' => $needsProvisioning
                 ? ProjectProvisionStatus::Pending
                 : ProjectProvisionStatus::Ready,
         ]);
         $this->projects->save($project);
 
-        if ($needsClone) {
-            // The directory does not exist yet; the stack note is written once
-            // the clone finishes, in the ProvisionProject job.
+        if ($needsProvisioning) {
+            // The directory does not exist yet; the stack note (and, for a
+            // modernization project, the legacy clone and its analysis task) are
+            // handled once provisioning finishes, in the ProvisionProject job.
             ProvisionProject::dispatch($project);
         } else {
             if ($mode !== 'existing') {
@@ -322,6 +346,75 @@ class ProjectService
                 trim($result->errorOutput()) ?: 'A git clone sikertelen volt.'
             );
         }
+    }
+
+    /**
+     * Prepare a modernization project on disk: create the (empty) project root,
+     * clone the legacy source into its read-only `legacy/` subfolder, strip the
+     * clone's own `.git` (so no foreign repository nests inside the project), and
+     * add `legacy/` to the project's `.gitignore` so the reference never lands in
+     * the new system's own version control.
+     */
+    public function provisionLegacy(Project $project, string $subdir = 'legacy'): void
+    {
+        // Validates that the path stays inside the projects directory and creates
+        // the empty root the new (rewritten) system will be built in.
+        $this->createDirectory($project->path);
+
+        $target = rtrim($project->path, '/').'/'.$subdir;
+
+        $this->cloneRepositoryInto((string) $project->legacy_git_url, $target);
+
+        // The legacy clone is a read-only reference, not a nested repository.
+        File::deleteDirectory($target.'/.git');
+
+        $this->ensureGitignoreEntry($project->path, $subdir.'/');
+    }
+
+    /**
+     * Clone a git repository into an arbitrary target directory (used for the
+     * `legacy/` reference, whose parent is the project dir rather than the
+     * projects root, so {@see cloneRepository()}'s path guard would reject it).
+     *
+     * A shallow (`--depth 1`) clone keeps large legacy histories out; the URL is
+     * re-checked and passed after `--`, and git is limited to https/ssh, exactly
+     * like {@see cloneRepository()}.
+     */
+    public function cloneRepositoryInto(string $url, string $target): void
+    {
+        if (! $this->isAllowedGitUrl($url)) {
+            throw new RuntimeException('Nem engedélyezett git link.');
+        }
+
+        $result = Process::timeout($this->cloneTimeout())
+            ->env(['GIT_ALLOW_PROTOCOL' => 'https:ssh'])
+            ->run(['git', 'clone', '--depth', '1', '--', $url, $target]);
+
+        if ($result->failed()) {
+            throw new RuntimeException(
+                trim($result->errorOutput()) ?: 'A git clone sikertelen volt.'
+            );
+        }
+    }
+
+    /**
+     * Ensure the project's `.gitignore` contains the given entry (appending it on
+     * its own line when missing), creating the file if needed.
+     */
+    public function ensureGitignoreEntry(string $projectPath, string $entry): void
+    {
+        $path = rtrim($projectPath, '/').'/.gitignore';
+        $contents = is_file($path) ? (string) file_get_contents($path) : '';
+
+        $lines = preg_split('/\R/', $contents) ?: [];
+
+        if (in_array($entry, array_map('trim', $lines), true)) {
+            return;
+        }
+
+        $contents = $contents === '' ? $entry."\n" : rtrim($contents, "\n")."\n".$entry."\n";
+
+        file_put_contents($path, $contents);
     }
 
     /**

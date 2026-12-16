@@ -28,6 +28,7 @@ beforeEach(function () {
         'developer-tool.projects_path' => '/projects',
         'developer-tool.projects_host_path' => '/host/projects',
         'developer-tool.claude.config_dir' => $this->loginDir,
+        'developer-tool.claude.config_volume' => 'developer-tool_claude-config',
         'developer-tool.claude.home' => '/home/sail',
     ]);
 });
@@ -51,11 +52,10 @@ test('it translates state and project paths between the container and host views
     $sandbox = app(ProjectSandbox::class);
 
     expect($sandbox->statePath($project))->toBe($this->stateDir.'/alpha');
-    expect($sandbox->stateHostPath($project))->toBe('/host'.$this->stateDir.'/alpha');
     expect($sandbox->projectHostPath($project))->toBe('/host/projects/alpha');
 });
 
-// --- Provisioning + login seeding ------------------------------------------
+// --- Provisioning + shared login mount --------------------------------------
 
 test('provisioning writes a single-claude compose with host-path mounts and its own network', function () {
     $project = sandboxProject();
@@ -72,32 +72,31 @@ test('provisioning writes a single-claude compose with host-path mounts and its 
     expect($compose)
         ->toContain('image: project-runner:latest')
         ->toContain('container_name: sandbox-alpha')
-        // Bind-mount sources are HOST paths, resolved by the host daemon.
+        // The project workspace is a HOST path, resolved by the host daemon.
         ->toContain('/host/projects/alpha:/workspace')
-        ->toContain('/host'.$this->stateDir.'/alpha/claude:/claude-config')
         // Its own bridge network — not the control plane's sail network.
         ->toContain('name: sandbox-alpha')
         ->toContain('working_dir: /workspace');
 });
 
-test('provisioning seeds the shared login once, and reseeding overwrites it', function () {
+test('provisioning mounts the shared claude-config volume live instead of copying a login', function () {
     $project = sandboxProject();
     $sandbox = app(ProjectSandbox::class);
 
     $sandbox->provision($project);
 
-    $seeded = $this->stateDir.'/alpha/claude/.credentials.json';
-    expect(file_get_contents($seeded))->toBe('{"token":"shared"}');
+    $compose = file_get_contents($this->stateDir.'/alpha/docker-compose.yml');
 
-    // A project may dirty its own copy; provisioning again leaves it untouched.
-    file_put_contents($seeded, '{"token":"refreshed-by-project"}');
-    $sandbox->provision($project);
-    expect(file_get_contents($seeded))->toBe('{"token":"refreshed-by-project"}');
+    // The login is the one shared volume (declared external), mounted at
+    // /claude-config — not a per-project copy. One live, self-refreshing login.
+    expect($compose)
+        ->toContain('claude-config:/claude-config')
+        ->toContain('CLAUDE_CONFIG_DIR: /claude-config')
+        ->toContain('external: true')
+        ->toContain('name: developer-tool_claude-config');
 
-    // Re-seeding (after a shared re-login) overwrites it with the shared one.
-    file_put_contents($this->loginDir.'/.credentials.json', '{"token":"new-shared"}');
-    $sandbox->reseedClaudeLogin($project);
-    expect(file_get_contents($seeded))->toBe('{"token":"new-shared"}');
+    // No per-project credential copy is written anywhere under the state dir.
+    expect(is_dir($this->stateDir.'/alpha/claude'))->toBeFalse();
 });
 
 // --- Start / stop buttons (queued) -----------------------------------------

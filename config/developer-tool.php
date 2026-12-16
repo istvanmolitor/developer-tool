@@ -132,6 +132,22 @@ return [
         // directory instead of $HOME/.claude — the way to point the headless runs
         // at a specific account (e.g. the dh.hu team login in ~/.claude-dh).
         'config_dir' => env('DEVELOPER_TOOL_CLAUDE_CONFIG_DIR') ?: env('CLAUDE_CONFIG_DIR'),
+        // The container the non-sandboxed claude runs in (the queue worker).
+        // Shown on the project page so you know where to `docker compose exec`
+        // (e.g. to re-login). With the sandbox on, each project runs claude in
+        // its own `sandbox-<slug>` sidecar instead, so this is not used.
+        'container' => env('DEVELOPER_TOOL_CLAUDE_CONTAINER', 'queue'),
+        // The Docker named volume that holds the shared claude login/config
+        // (mounted at /home/sail/.claude in the web+queue containers). Every
+        // sandbox sidecar mounts THIS SAME volume at /claude-config, so all runs
+        // share one live, self-refreshing login instead of a per-project copy.
+        // Copying is unsafe: the OAuth refresh token is single-use and rotates,
+        // so a copied login's first refresh invalidates the token every later
+        // seed still holds — leaving freshly created projects logged out. Sharing
+        // the one volume keeps a single token holder (safe because runs are
+        // serial, never concurrent). Must match compose.yaml's `claude-config`
+        // volume: `<compose-project>_claude-config`.
+        'config_volume' => env('DEVELOPER_TOOL_CLAUDE_CONFIG_VOLUME', 'developer-tool_claude-config'),
     ],
 
     /*

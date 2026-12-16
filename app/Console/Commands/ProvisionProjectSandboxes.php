@@ -8,10 +8,11 @@ use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Generate the sandbox (compose file + seeded login) for existing projects that
- * predate the feature, the way `projects:provision-databases` backfills the
- * per-project databases (plan.md II./15 step 5). Idempotent: an already
- * provisioned project is refreshed cheaply and keeps its login.
+ * Generate the sandbox compose file for existing projects that predate the
+ * feature, the way `projects:provision-databases` backfills the per-project
+ * databases (plan.md II./15 step 5). Idempotent: an already provisioned project
+ * just gets its compose rewritten cheaply. The login is the shared claude-config
+ * volume, mounted live — nothing per-project to seed.
  */
 class ProvisionProjectSandboxes extends Command
 {

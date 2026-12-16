@@ -15,6 +15,7 @@ use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\StackRepository;
 use App\Services\ProjectService;
 use App\Services\ProjectStackWriter;
+use App\Services\Sandbox\ProjectSandbox;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -68,10 +69,29 @@ class ProjectController extends Controller
             'promptRuns as runs_count',
         ]);
 
+        $sandboxEnabled = (bool) config('developer-tool.sandbox.enabled');
+
+        // The container claude runs in for this project: the project's own
+        // sandbox sidecar when the sandbox is on, otherwise the shared queue
+        // worker. Shown on the page so you know where to exec (e.g. to re-login).
+        $claudeContainer = $sandboxEnabled
+            ? app(ProjectSandbox::class)->containerName($project)
+            : (string) config('developer-tool.claude.container');
+
+        // The command to open a shell in that container. The sandbox sidecar
+        // (project-runner image) runs as `node` and is addressed by its
+        // container_name with plain `docker exec`; the shared queue worker is a
+        // compose service reached via `docker compose exec` as `sail`.
+        $enterCommand = $sandboxEnabled
+            ? 'docker exec -it '.$claudeContainer.' bash'
+            : 'docker compose exec -u sail '.$claudeContainer.' bash';
+
         return Inertia::render('Projects/Show', [
             'project' => $project,
             'last_run_at' => $project->promptRuns()->max('prompt_runs.created_at'),
-            'sandbox_enabled' => (bool) config('developer-tool.sandbox.enabled'),
+            'sandbox_enabled' => $sandboxEnabled,
+            'claude_container' => $claudeContainer,
+            'claude_container_command' => $enterCommand,
         ]);
     }
 

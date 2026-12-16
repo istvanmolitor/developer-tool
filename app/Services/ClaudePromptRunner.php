@@ -116,6 +116,22 @@ class ClaudePromptRunner
                 $project,
                 $this->command($run->prompt, $context->agent, $run, $context->session_id),
             );
+
+            // A stored session can vanish out from under us: claude prunes old
+            // sessions on its own, and sessions live inside the claude config —
+            // so anything that changes where that config is read from orphans
+            // them. Resuming a missing session hard-fails ("No conversation
+            // found with session ID: …"). Rather than surface that, retry once
+            // as a FRESH session (no --resume): the prior in-session history is
+            // already gone, so continuing it is impossible anyway, and the run
+            // itself should still go through. parseResult() below then records
+            // the new session id onto the context.
+            if ($context->session_id !== null && $this->sessionMissing($result)) {
+                $result = $this->execute(
+                    $project,
+                    $this->command($run->prompt, $context->agent, $run, null),
+                );
+            }
         } catch (Throwable $exception) {
             return $this->fail($run, $exception->getMessage());
         }
@@ -138,6 +154,22 @@ class ClaudePromptRunner
         }
 
         return $run;
+    }
+
+    /**
+     * Whether a failed run failed because the session it tried to `--resume` no
+     * longer exists. claude reports this as "No conversation found with session
+     * ID: …" (on stderr, or in the json result text), with a non-zero exit. A
+     * successful run is never treated as a missing session.
+     */
+    private function sessionMissing(ProcessResult $result): bool
+    {
+        if ($result->successful()) {
+            return false;
+        }
+
+        return str_contains($result->errorOutput(), 'No conversation found with session ID')
+            || str_contains($result->output(), 'No conversation found with session ID');
     }
 
     /**

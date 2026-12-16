@@ -13,18 +13,27 @@ use RuntimeException;
 /**
  * Drives a project's sandbox sidecar: the single `claude` container a project's
  * `claude -p` runs execute in, isolated from the control plane (plan.md). It
- * generates the container's compose file, seeds its claude login, starts/stops
- * it through the host docker daemon, and reports its real state.
+ * generates the container's compose file, starts/stops it through the host
+ * docker daemon, and reports its real state.
  *
  * Everything here runs from the queue worker, the only process with the docker
  * socket and the sandbox-state mount (plan.md II./5.2, II./12). The web tier
  * never calls this directly — it dispatches jobs.
  *
  * Two views of the same directories matter (plan.md II./5.2): the queue worker
- * READS/WRITES the generated files through its own container paths
+ * READS/WRITES the generated compose through its own container path
  * ({@see statePath()}), but every bind-mount SOURCE inside the generated compose
- * must be a HOST path ({@see stateHostPath()}, {@see projectHostPath()}), because
- * the host daemon — not the queue container — resolves them.
+ * must be a HOST path ({@see projectHostPath()}), because the host daemon — not
+ * the queue container — resolves it.
+ *
+ * The claude LOGIN is NOT copied per project. Every sidecar mounts the one
+ * shared `claude-config` Docker volume (the same login the control plane uses)
+ * at /claude-config, so all runs share a single, live, self-refreshing login.
+ * A per-project copy was unsafe: claude's OAuth refresh token is single-use and
+ * rotates on refresh, so the first project to run after a login would invalidate
+ * the token every later-seeded project still held, leaving freshly created
+ * projects logged out. One shared holder avoids that; concurrent writes are a
+ * non-issue because runs are serial (one at a time).
  */
 class ProjectSandbox
 {
@@ -35,19 +44,6 @@ class ProjectSandbox
     public function statePath(Project $project): string
     {
         return $this->joinSlug((string) config('developer-tool.sandbox.state_path'), $project);
-    }
-
-    /**
-     * The same directory as the HOST daemon resolves it, for bind-mount sources.
-     * Falls back to the container view when no host path is configured (they are
-     * the same directory when the queue worker is not itself containerised).
-     */
-    public function stateHostPath(Project $project): string
-    {
-        $host = config('developer-tool.sandbox.state_host_path')
-            ?: config('developer-tool.sandbox.state_path');
-
-        return $this->joinSlug((string) $host, $project);
     }
 
     /**
@@ -77,9 +73,10 @@ class ProjectSandbox
 
     /**
      * Generate the sandbox for a project, idempotently: create its state
-     * directory, write its compose file, and seed its claude login. Safe to call
-     * again — an existing compose is rewritten (cheap, keeps it current) and an
-     * existing login is left untouched ({@see seedClaudeLogin()}).
+     * directory and write its compose file. Safe to call again — an existing
+     * compose is simply rewritten (cheap, keeps it current). The claude login is
+     * not seeded here: every sidecar mounts the one shared `claude-config` volume
+     * live (see the class docblock), so there is nothing per-project to copy.
      */
     public function provision(Project $project): void
     {
@@ -90,58 +87,6 @@ class ProjectSandbox
         }
 
         file_put_contents($this->composeFile($project), $this->renderCompose($project));
-
-        $this->seedClaudeLogin($project);
-    }
-
-    /**
-     * Copy the control plane's shared claude login into the project's own state
-     * directory, ONCE. The shared login is never mounted into a container, so a
-     * project can only ever dirty its own copy (plan.md II./8, II./14 step 4).
-     */
-    public function seedClaudeLogin(Project $project): void
-    {
-        $target = $this->statePath($project).'/claude';
-
-        if (is_dir($target)) {
-            return;
-        }
-
-        $source = (string) config('developer-tool.claude.config_dir');
-
-        if ($source === '' || ! is_dir($source)) {
-            throw new RuntimeException('Nincs beállított közös claude bejelentkezés (developer-tool.claude.config_dir), amit a sandboxba lehetne másolni.');
-        }
-
-        if (! @mkdir($target, 0700, true) && ! is_dir($target)) {
-            throw new RuntimeException("Nem sikerült létrehozni a sandbox claude-mappát: {$target}");
-        }
-
-        // `cp -a` preserves the credential files' modes; the trailing /. copies
-        // the directory's contents rather than nesting it.
-        $result = Process::timeout(120)->run(['cp', '-a', rtrim($source, '/').'/.', $target]);
-
-        if ($result->failed()) {
-            throw new RuntimeException('A közös claude bejelentkezés másolása nem sikerült: '.$result->errorOutput());
-        }
-
-        @chmod($target, 0700);
-    }
-
-    /**
-     * Overwrite a project's seeded login with the current shared one — run by
-     * hand after re-logging into the control plane's shared account, so every
-     * project picks up the fresh token (plan.md II./14 step 4).
-     */
-    public function reseedClaudeLogin(Project $project): void
-    {
-        $target = $this->statePath($project).'/claude';
-
-        if (is_dir($target)) {
-            Process::timeout(60)->run(['rm', '-rf', $target]);
-        }
-
-        $this->seedClaudeLogin($project);
     }
 
     /**
@@ -288,6 +233,16 @@ class ProjectSandbox
         return 'sandbox-'.$this->slug($project);
     }
 
+    /**
+     * The name of the project's sandbox sidecar container (`sandbox-<slug>`) —
+     * the one `claude` runs in when the sandbox is enabled. Matches the
+     * generated compose's `container_name`.
+     */
+    public function containerName(Project $project): string
+    {
+        return 'sandbox-'.$this->slug($project);
+    }
+
     private function slug(Project $project): string
     {
         return Str::slug($project->name);
@@ -304,6 +259,12 @@ class ProjectSandbox
      * cannot reach the control plane's mysql/redis/es (plan.md I.1 decision 4).
      * The sidecar runs as the queue worker's uid so it can read and write the
      * mounted login and project files without an ownership clash.
+     *
+     * The login is the shared `claude-config` volume (declared external here,
+     * mounted at /claude-config) — the very same volume the control plane's
+     * web/queue containers use, so a re-login reaches every sandbox live and no
+     * per-project credential copy can go stale (see the class docblock). Only
+     * /workspace (this one project) is project-specific.
      */
     private function renderCompose(Project $project): string
     {
@@ -311,7 +272,7 @@ class ProjectSandbox
         $image = (string) config('developer-tool.sandbox.runner_image');
         $user = posix_getuid().':'.posix_getgid();
         $workspace = $this->projectHostPath($project);
-        $claude = $this->stateHostPath($project).'/claude';
+        $claudeVolume = (string) config('developer-tool.claude.config_volume');
 
         return <<<YAML
         # Generated by developer-tool — do NOT edit or commit. See plan.md.
@@ -327,7 +288,7 @@ class ProjectSandbox
               ENABLE_TOOL_SEARCH: "false"
             volumes:
               - "{$workspace}:/workspace"
-              - "{$claude}:/claude-config"
+              - "claude-config:/claude-config"
             extra_hosts:
               - "host.docker.internal:host-gateway"
             networks:
@@ -337,6 +298,10 @@ class ProjectSandbox
           sandbox:
             name: sandbox-{$slug}
             driver: bridge
+        volumes:
+          claude-config:
+            external: true
+            name: {$claudeVolume}
 
         YAML;
     }

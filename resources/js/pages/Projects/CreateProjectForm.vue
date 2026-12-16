@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { InertiaForm } from '@inertiajs/vue3';
-import { FolderGit2, FolderPlus, FolderSearch } from '@lucide/vue';
+import { FolderGit2, FolderPlus, FolderSearch, History } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,13 +15,14 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 
-export type ProjectMode = 'existing' | 'new' | 'git';
+export type ProjectMode = 'existing' | 'new' | 'git' | 'modernize';
 
 type CreateForm = {
     mode: ProjectMode;
     directory: string;
     name: string;
     git_url: string;
+    legacy_git_url: string;
     description: string;
     stack_id: number | null;
     stack_notes: string;
@@ -72,6 +73,12 @@ const modes: Array<{
         hint: 'Egy repó linkje — git clone-nal jön létre.',
         icon: FolderGit2,
     },
+    {
+        value: 'modernize',
+        label: 'Legacy modernizáció',
+        hint: 'Régi rendszerből: az üres projekt a megadott néven jön létre, a legacy a `legacy/` mappába klónozódik, és egy feladat indul a legacy-analyst agentnek a dokumentáláshoz. A cél-stack kötelező.',
+        icon: History,
+    },
 ];
 
 function selectMode(mode: ProjectMode): void {
@@ -105,7 +112,7 @@ const activeHint = computed<string>(
     >
         <div class="flex flex-col gap-2">
             <Label>Hogyan hozzuk létre?</Label>
-            <div class="grid gap-2 sm:grid-cols-3">
+            <div class="grid gap-2 sm:grid-cols-2">
                 <button
                     v-for="mode in modes"
                     :key="mode.value"
@@ -186,7 +193,7 @@ const activeHint = computed<string>(
         </div>
 
         <!-- Git link: URL + optional folder name override. -->
-        <template v-else>
+        <template v-else-if="form.mode === 'git'">
             <div class="flex flex-col gap-2">
                 <Label for="git_url"
                     >Git link
@@ -235,6 +242,49 @@ const activeHint = computed<string>(
             </div>
         </template>
 
+        <!-- Modernize: legacy repo URL + explicit project name (empty new
+             project; legacy is cloned into its read-only legacy/ folder). -->
+        <template v-else>
+            <div class="flex flex-col gap-2">
+                <Label for="name">Új projekt neve</Label>
+                <Input
+                    id="name"
+                    v-model="form.name"
+                    type="text"
+                    placeholder="my-project"
+                    autocomplete="off"
+                />
+                <p class="text-xs text-muted-foreground">
+                    Az üres projekt ezzel a névvel jön létre:
+                    <code class="rounded bg-muted px-1 py-0.5"
+                        >{{ projectsPath }}/{{ form.name || 'my-project' }}</code
+                    >. A régi rendszer ebbe a
+                    <code class="rounded bg-muted px-1 py-0.5">legacy/</code>
+                    mappájába klónozódik.
+                </p>
+                <InputError :message="form.errors.name" />
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <Label for="legacy_git_url">Legacy git link</Label>
+                <Input
+                    id="legacy_git_url"
+                    v-model="form.legacy_git_url"
+                    type="text"
+                    placeholder="https://github.com/user/old-system.git"
+                    autocomplete="off"
+                />
+                <p class="text-xs text-muted-foreground">
+                    A modernizálandó régi rendszer repójának URL-je (HTTPS vagy
+                    SSH). A provisioning után automatikusan létrejön egy feladat a
+                    legacy-analyst agentnek a
+                    <code class="rounded bg-muted px-1 py-0.5">docs/legacy/</code>
+                    dokumentáláshoz.
+                </p>
+                <InputError :message="form.errors.legacy_git_url" />
+            </div>
+        </template>
+
         <div class="flex flex-col gap-2">
             <Label for="description"
                 >Leírás
@@ -252,7 +302,9 @@ const activeHint = computed<string>(
         <div class="flex flex-col gap-2">
             <Label for="stack">
                 Technológiai stack
-                <span class="text-muted-foreground">(opcionális)</span>
+                <span class="text-muted-foreground">{{
+                    form.mode === 'modernize' ? '(kötelező — ebben készül az új rendszer)' : '(opcionális)'
+                }}</span>
             </Label>
             <Select v-model="stackValue">
                 <SelectTrigger id="stack" class="w-full">

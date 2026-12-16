@@ -24,6 +24,7 @@ const form = useForm({
     directory: '',
     name: '',
     git_url: '',
+    legacy_git_url: '',
     description: '',
     stack_id: null as number | null,
     stack_notes: '',

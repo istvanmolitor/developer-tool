@@ -27,4 +27,9 @@ interface StackRepository extends Repository
      * @return Collection<int, Stack>
      */
     public function allWithProjectCounts(): Collection;
+
+    /**
+     * Resolve a single stack by its name or numeric id, or null if none matches.
+     */
+    public function resolveByNameOrId(string $identifier): ?Stack;
 }

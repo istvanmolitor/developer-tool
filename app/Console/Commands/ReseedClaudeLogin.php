@@ -2,48 +2,24 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Project;
-use App\Services\Sandbox\ProjectSandbox;
 use Illuminate\Console\Command;
-use Throwable;
 
 /**
- * Re-seed every project's sandbox login from the current shared control-plane
- * login. Run by hand after re-logging into the shared account: each project
- * keeps its OWN copy of the credentials, so a fresh shared login does not reach
- * them until it is copied over again (plan.md II./14 step 4).
+ * Obsolete: sandboxes no longer keep a per-project copy of the claude login.
+ * Every sidecar mounts the one shared `claude-config` volume live, so a
+ * re-login into the shared account reaches all projects immediately — there is
+ * nothing to re-seed. Kept as a no-op so old runbooks/muscle-memory still work.
  */
 class ReseedClaudeLogin extends Command
 {
-    protected $signature = 'projects:reseed-claude-login {--project= : Csak ezt a projektet (név)}';
+    protected $signature = 'projects:reseed-claude-login {--project= : (már nincs hatása)}';
 
-    protected $description = 'Felülírja a projektek sandbox-bejelentkezését a jelenlegi közös claude loginnal.';
+    protected $description = 'Elavult: a sandboxok a közös claude logint élőben mountolják, nincs mit újraseedelni.';
 
-    public function handle(ProjectSandbox $sandbox): int
+    public function handle(): int
     {
-        $query = Project::query();
-
-        if ($name = $this->option('project')) {
-            $query->where('name', $name);
-        }
-
-        $reseeded = 0;
-
-        foreach ($query->get() as $project) {
-            if (! $sandbox->isProvisioned($project)) {
-                continue;
-            }
-
-            try {
-                $sandbox->reseedClaudeLogin($project);
-                $reseeded++;
-                $this->line("  {$project->name}: újraseedelve");
-            } catch (Throwable $exception) {
-                $this->error("  {$project->name}: {$exception->getMessage()}");
-            }
-        }
-
-        $this->info("Kész — {$reseeded} projekt bejelentkezése frissítve.");
+        $this->info('Nincs teendő: a projektek a közös claude bejelentkezést (claude-config volume) élőben használják.');
+        $this->line('Újbóli bejelentkezés után a futó sandboxok automatikusan a friss tokent látják — nem kell újraseedelni.');
 
         return self::SUCCESS;
     }

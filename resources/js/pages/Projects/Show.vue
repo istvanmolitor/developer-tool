@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useClipboard } from '@vueuse/core';
 import {
     BookText,
+    Check,
+    Container,
+    Copy,
     FolderGit2,
+    History,
     ListTodo,
     Loader2,
     MessageSquare,
@@ -37,6 +42,7 @@ type Project = {
     name: string;
     path: string;
     git_url: string | null;
+    legacy_git_url: string | null;
     description: string | null;
     exists: boolean;
     is_git_repository: boolean;
@@ -55,7 +61,13 @@ const props = defineProps<{
     project: Project;
     last_run_at: string | null;
     sandbox_enabled: boolean;
+    claude_container: string;
+    claude_container_command: string;
 }>();
+
+// Copy the "enter the container" docker command to the clipboard, with a short
+// "copied" confirmation on the button.
+const { copy, copied } = useClipboard({ copiedDuring: 1500 });
 
 defineOptions({
     layout: {
@@ -182,6 +194,10 @@ function formatDate(value: string | null): string {
                         <FolderGit2 />
                         Git
                     </Badge>
+                    <Badge v-if="project.legacy_git_url" variant="secondary">
+                        <History />
+                        Legacy modernizáció
+                    </Badge>
                     <ProjectStatusBadge
                         :status="project.provision_status"
                         :error="project.provision_error"
@@ -302,6 +318,46 @@ function formatDate(value: string | null): string {
                                 {{ project.path }}
                             </dd>
                         </div>
+                        <div>
+                            <dt
+                                class="flex items-center gap-1 text-xs font-medium text-muted-foreground"
+                            >
+                                <Container class="size-3" />
+                                Claude konténer
+                            </dt>
+                            <dd class="mt-1 font-mono break-all">
+                                {{ claude_container }}
+                            </dd>
+                            <p class="mt-1 text-xs text-muted-foreground">
+                                Ebben a konténerben fut a claude ennél a
+                                projektnél. Belépés:
+                            </p>
+                            <div
+                                class="mt-1 flex items-center gap-2 rounded-md border bg-muted/50 p-2"
+                            >
+                                <code
+                                    class="min-w-0 flex-1 font-mono text-xs break-all"
+                                    >{{ claude_container_command }}</code
+                                >
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="shrink-0"
+                                    :title="
+                                        copied ? 'Vágólapra másolva' : 'Másolás'
+                                    "
+                                    @click="copy(claude_container_command)"
+                                >
+                                    <Check
+                                        v-if="copied"
+                                        class="size-4 text-emerald-600"
+                                    />
+                                    <Copy v-else class="size-4" />
+                                    <span class="sr-only">Parancs másolása</span>
+                                </Button>
+                            </div>
+                        </div>
                         <div v-if="project.git_url">
                             <dt
                                 class="text-xs font-medium text-muted-foreground"
@@ -316,6 +372,25 @@ function formatDate(value: string | null): string {
                                     class="font-mono break-all text-primary underline-offset-4 hover:underline"
                                 >
                                     {{ project.git_url }}
+                                </a>
+                            </dd>
+                        </div>
+                        <div v-if="project.legacy_git_url">
+                            <dt
+                                class="text-xs font-medium text-muted-foreground"
+                            >
+                                Legacy forrás (<code class="font-mono"
+                                    >legacy/</code
+                                >)
+                            </dt>
+                            <dd class="mt-1">
+                                <a
+                                    :href="project.legacy_git_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="font-mono break-all text-primary underline-offset-4 hover:underline"
+                                >
+                                    {{ project.legacy_git_url }}
                                 </a>
                             </dd>
                         </div>
