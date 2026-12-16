@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $project_id
+ * @property int|null $task_id
  * @property int|null $sender_agent_id
  * @property int $recipient_agent_id
  * @property string $body
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Project $project
+ * @property-read Task|null $task
  * @property-read Agent|null $sender
  * @property-read Agent $recipient
  */
@@ -37,6 +39,7 @@ class AgentMessage extends Model implements Searchable
 
     protected $fillable = [
         'project_id',
+        'task_id',
         'sender_agent_id',
         'recipient_agent_id',
         'body',
@@ -59,6 +62,16 @@ class AgentMessage extends Model implements Searchable
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * The task this message hands off, if it is a task-bound message.
+     *
+     * @return BelongsTo<Task, $this>
+     */
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
     }
 
     /**
@@ -92,12 +105,13 @@ class AgentMessage extends Model implements Searchable
     /**
      * Display-ready shape for MCP responses. The sender and recipient relations should be eager loaded.
      *
-     * @return array{id: int, from: string|null, to: string, body: string, is_read: bool, read_at: string|null, created_at: string|null}
+     * @return array{id: int, task_id: int|null, from: string|null, to: string, body: string, is_read: bool, read_at: string|null, created_at: string|null}
      */
     public function toDisplayArray(): array
     {
         return [
             'id' => $this->id,
+            'task_id' => $this->task_id,
             'from' => $this->sender?->name,
             'to' => $this->recipient->name,
             'body' => $this->body,

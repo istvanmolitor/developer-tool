@@ -47,11 +47,12 @@ class PromptSeeder extends Seeder
                 'prompt' => <<<'TXT'
                     Dolgozz a(z) #{{ task_id }} azonosítójú feladaton a(z) „{{ project_name }}” projektben.
 
-                    Először olvasd be a feladat teljes kontextusát a `get-task` eszközzel (task_id: {{ task_id }}): a leírást, a hozzászólás-előzményt, a változásnaplót és a csatolt fájlokat. Ebből derül ki, mi a dolgod és mi vonatkozik rád. Ezután a system promptod szerint dolgozz a feladaton: állítsd a státuszt és naplózd a munkád hozzászólásként.
+                    Először a `get-task-focus` eszközt hívd (task_id: {{ task_id }}): ez a rád szabott nézet — a feladat definíciója és a NEKED szóló átadó üzenet(ek), vagyis mit kell most csinálnod. (A teljes hozzászólás-előzményre/változásnaplóra csak akkor hívd a `get-task`-ot, ha valami konkrétat keresel benne.) Ezután a system promptod szerint dolgozz a feladaton: állítsd a státuszt és naplózd a munkád hozzászólásként.
 
                     Átadás (fontos — az átadás automatikusan elindítja a következő agentet, ezért legyen tudatos):
                     - Csak akkor add tovább másik agentnek, ha tényleg van értelmes következő lépése vele; előre a láncban, a megfelelő szakértőnek. Ugyanannak az agentnek nem kell átadni — ha a te részed még nem kész, maradjon nálad.
-                    - Nézd meg a változásnaplóban, járt-e már nálad ez a feladat. Ha érdemi, új tennivaló nélkül kapnád vissza, NE pattintsd vissza reflexből annak, aki épp neked adta — az végtelen oda-vissza kört csinál. Végezd el a konkrét részed, vagy ha megakadt/körbejár, állítsd `done` státuszra és add vissza a `project-manager`-nek döntésre, a komment írja le, miért.
+                    - Átadáskor két lépés: (a) rendeld át a feladatot a fogadó agentre (`update-task` `agent` mező); (b) küldj neki egy átadó üzenetet a `send-message` eszközzel, a feladat `task_id`-jével — röviden: mit végeztél el, mi a következő lépés, mire figyeljen, hol találja a kész munkát. A fogadó agent ezt a `get-task-focus`-ban kapja meg; ne a teljes naplót ismételd.
+                    - Ha érdemi, új tennivaló nélkül kapnád vissza a feladatot, NE pattintsd vissza reflexből annak, aki épp neked adta — az végtelen oda-vissza kört csinál. Végezd el a konkrét részed, vagy ha megakadt/körbejár, állítsd `done` státuszra és add vissza a `project-manager`-nek döntésre, az átadó üzenet írja le, miért.
                     - A lánc mindig véget ér: a kész munka `done` státusszal a `project-manager`-hez kerül lezárásra — nem pörög tovább.
                     {{ mail_closing }}
                     TXT,

@@ -34,6 +34,13 @@ interface TaskRepository extends Repository
     public function findWithDetails(int|string $id): ?Task;
 
     /**
+     * A single task for the get-task-focus MCP tool: the task's definition plus
+     * project, agent, attachments and links — but NOT the growing comment history
+     * or change log. Keeps the focused view small and non-growing.
+     */
+    public function findForFocus(int|string $id): ?Task;
+
+    /**
      * Lightweight task lookup within one project for the task-picker modal:
      * a free-text title match, one task optionally excluded, newest first,
      * capped at $limit. Only id/title/status are hydrated.

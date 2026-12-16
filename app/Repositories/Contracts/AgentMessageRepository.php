@@ -44,11 +44,24 @@ interface AgentMessageRepository extends Repository
 
     /**
      * Messages addressed to the recipient within the project, optionally
-     * unread only, oldest first when unread only else newest first.
+     * unread only, oldest first when unread only else newest first. When
+     * $taskId is given, only messages bound to that task are returned.
      *
      * @return EloquentCollection<int, AgentMessage>
      */
-    public function inboxFor(Project $project, Agent $recipient, bool $unreadOnly, int $limit): EloquentCollection;
+    public function inboxFor(Project $project, Agent $recipient, bool $unreadOnly, int $limit, ?int $taskId = null): EloquentCollection;
+
+    /**
+     * Messages addressed to the recipient on the given task that were created
+     * after $since (the end of the recipient's last finished run on the task),
+     * oldest first. A null $since returns every message to the recipient on the
+     * task — the recipient has not finished a run on it yet. Read state is left
+     * untouched, so a restarted run sees the same messages. The sender relation
+     * is eager loaded.
+     *
+     * @return EloquentCollection<int, AgentMessage>
+     */
+    public function forTaskSince(int $taskId, int $recipientAgentId, ?\Carbon\CarbonInterface $since): EloquentCollection;
 
     /**
      * Mark the given messages as read, skipping the ones already read.

@@ -11,7 +11,7 @@ test('the task prompt names the task and tells the agent to read its context', f
     $task = Task::factory()->for($project)->for(Agent::factory())->create();
 
     expect(app(TaskPromptBuilder::class)->build($project, $task))
-        ->toContain("#{$task->id}", '„webshop”', "get-task` eszközzel (task_id: {$task->id})")
+        ->toContain("#{$task->id}", '„webshop”', "get-task-focus` eszközt hívd (task_id: {$task->id})")
         ->not->toContain('send-email');
 });
 

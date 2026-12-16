@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router } from "@inertiajs/vue3";
-import { ArrowLeft, Pencil, Play, ScrollText, Zap } from "@lucide/vue";
-import AgentAvatar from "@/components/AgentAvatar.vue";
-import Heading from "@/components/Heading.vue";
-import MarkdownMessage from "@/components/MarkdownMessage.vue";
-import { Badge, type BadgeVariants } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ArrowLeft, Pencil, Play, ScrollText, Zap } from '@lucide/vue';
+import AgentAvatar from '@/components/AgentAvatar.vue';
+import Heading from '@/components/Heading.vue';
+import MarkdownMessage from '@/components/MarkdownMessage.vue';
+import { Badge, type BadgeVariants } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Dialog,
     DialogDescription,
@@ -14,22 +14,24 @@ import {
     DialogScrollContent,
     DialogTitle,
     DialogTrigger,
-} from "@/components/ui/dialog";
-import projects from "@/routes/projects";
-import questionnaireRoutes from "@/routes/questionnaires";
-import TaskChangeList from "../TaskChanges/TaskChangeList.vue";
-import type { TaskChangeEntry } from "../TaskChanges/TaskChangeList.vue";
-import TaskAttachments from "./TaskAttachments.vue";
-import type { TaskAttachment } from "./TaskAttachments.vue";
-import TaskComments from "./TaskComments.vue";
-import type { TaskComment } from "./TaskComments.vue";
-import TaskLinks from "./TaskLinks.vue";
-import type { TaskLinks as TaskLinksData } from "./TaskLinks.vue";
+} from '@/components/ui/dialog';
+import projects from '@/routes/projects';
+import questionnaireRoutes from '@/routes/questionnaires';
+import TaskChangeList from '../TaskChanges/TaskChangeList.vue';
+import type { TaskChangeEntry } from '../TaskChanges/TaskChangeList.vue';
+import TaskAttachments from './TaskAttachments.vue';
+import type { TaskAttachment } from './TaskAttachments.vue';
+import TaskComments from './TaskComments.vue';
+import type { TaskComment } from './TaskComments.vue';
+import TaskMessages from './TaskMessages.vue';
+import type { TaskMessage } from './TaskMessages.vue';
+import TaskLinks from './TaskLinks.vue';
+import type { TaskLinks as TaskLinksData } from './TaskLinks.vue';
 
 type Project = { id: number; name: string; path: string };
 
 type Creator = {
-    type: "user" | "agent" | null;
+    type: 'user' | 'agent' | null;
     name: string | null;
     avatar_url: string | null;
 };
@@ -64,6 +66,7 @@ const props = defineProps<{
     types: { value: string; label: string }[];
     history: TaskChangeEntry[];
     comments: TaskComment[];
+    messages: TaskMessage[];
     attachments: TaskAttachment[];
     links: TaskLinksData;
     link_types: { value: string; label: string }[];
@@ -72,59 +75,57 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: "Projektek", href: projects.index().url }],
+        breadcrumbs: [{ title: 'Projektek', href: projects.index().url }],
     },
 });
 
 const statusLabels: Record<string, string> = {
-    draft: "Piszkozat",
-    todo: "Teendő",
-    in_progress: "Folyamatban",
-    done: "Kész",
-    closed: "Lezárt",
+    draft: 'Piszkozat',
+    todo: 'Teendő',
+    in_progress: 'Folyamatban',
+    done: 'Kész',
+    closed: 'Lezárt',
 };
 
 const priorityLabels: Record<string, string> = {
-    low: "Alacsony",
-    medium: "Közepes",
-    high: "Magas",
+    low: 'Alacsony',
+    medium: 'Közepes',
+    high: 'Magas',
 };
 
 function typeLabel(value: string): string {
     return props.types.find((o) => o.value === value)?.label ?? value;
 }
 
-function statusVariant(status: string): "secondary" | "default" | "outline" {
-    if (status === "done" || status === "closed") return "secondary";
-    if (status === "in_progress") return "default";
-    return "outline";
+function statusVariant(status: string): 'secondary' | 'default' | 'outline' {
+    if (status === 'done' || status === 'closed') return 'secondary';
+    if (status === 'in_progress') return 'default';
+    return 'outline';
 }
 
 function priorityVariant(
     priority: string,
-): "destructive" | "default" | "outline" {
-    if (priority === "high") return "destructive";
-    if (priority === "medium") return "default";
-    return "outline";
+): 'destructive' | 'default' | 'outline' {
+    if (priority === 'high') return 'destructive';
+    if (priority === 'medium') return 'default';
+    return 'outline';
 }
 
-function questionnaireStatusVariant(
-    status: string,
-): BadgeVariants["variant"] {
+function questionnaireStatusVariant(status: string): BadgeVariants['variant'] {
     switch (status) {
-        case "sent":
-            return "todo";
-        case "answered":
-            return "review";
-        case "approved":
-            return "done";
+        case 'sent':
+            return 'todo';
+        case 'answered':
+            return 'review';
+        case 'approved':
+            return 'done';
         default:
-            return "secondary";
+            return 'secondary';
     }
 }
 
 function formatDate(value: string | null): string {
-    return value ? new Date(value).toLocaleDateString("hu-HU") : "—";
+    return value ? new Date(value).toLocaleDateString('hu-HU') : '—';
 }
 
 function run(): void {
@@ -228,6 +229,11 @@ function run(): void {
                     </CardContent>
                 </Card>
 
+                <section v-if="messages.length > 0" class="flex flex-col gap-3">
+                    <h2 class="text-lg font-semibold">Átadó üzenetek</h2>
+                    <TaskMessages :messages="messages" />
+                </section>
+
                 <section class="flex flex-col gap-3">
                     <h2 class="text-lg font-semibold">Hozzászólások</h2>
                     <TaskComments
@@ -264,7 +270,9 @@ function run(): void {
                             >
                         </div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-muted-foreground">Létrehozta</span>
+                            <span class="text-muted-foreground"
+                                >Létrehozta</span
+                            >
                             <Badge
                                 v-if="task.creator.type"
                                 variant="outline"
@@ -275,7 +283,7 @@ function run(): void {
                                     :src="task.creator.avatar_url"
                                     class="size-5 text-[0.625rem]"
                                 />
-                                {{ task.creator.name ?? "Ismeretlen" }}
+                                {{ task.creator.name ?? 'Ismeretlen' }}
                             </Badge>
                             <span v-else class="text-muted-foreground"
                                 >Ismeretlen</span
@@ -286,7 +294,9 @@ function run(): void {
                             <span>{{ formatDate(task.due_date) }}</span>
                         </div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-muted-foreground">Létrehozva</span>
+                            <span class="text-muted-foreground"
+                                >Létrehozva</span
+                            >
                             <span>{{ formatDate(task.created_at) }}</span>
                         </div>
                         <div class="flex items-center justify-between gap-2">
@@ -329,9 +339,10 @@ function run(): void {
                         <Card class="transition-colors hover:border-primary/50">
                             <CardContent class="flex flex-col gap-1 py-3">
                                 <div class="flex items-center gap-2">
-                                    <span class="truncate text-sm font-medium">{{
-                                        questionnaire.title
-                                    }}</span>
+                                    <span
+                                        class="truncate text-sm font-medium"
+                                        >{{ questionnaire.title }}</span
+                                    >
                                     <Badge
                                         :variant="
                                             questionnaireStatusVariant(
@@ -345,11 +356,16 @@ function run(): void {
                                 <p
                                     class="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground"
                                 >
-                                    <span v-if="questionnaire.recipient_email">{{
-                                        questionnaire.recipient_email
-                                    }}</span>
                                     <span
-                                        >{{ questionnaire.questions_count }}
+                                        v-if="questionnaire.recipient_email"
+                                        >{{
+                                            questionnaire.recipient_email
+                                        }}</span
+                                    >
+                                    <span
+                                        >{{
+                                            questionnaire.questions_count
+                                        }}
                                         kérdés</span
                                     >
                                 </p>

@@ -70,4 +70,11 @@ interface PromptRunRepository extends Repository
      * current agent and project.
      */
     public function findWithContext(int|string $id): ?PromptRun;
+
+    /**
+     * When the given agent last finished (completed) a run on the given task, or
+     * null if it never has. This is the lower bound of the get-task-focus
+     * delivery window: messages created after it are the agent's current work.
+     */
+    public function lastFinishedAtForAgentOnTask(int $taskId, int $agentId): ?CarbonInterface;
 }

@@ -9,7 +9,7 @@ description: >-
   reszponzivitás, sötét mód) és hibajavítás (reprodukció, gyökérok, legkisebb
   helyes fix, bizonyító teszt). Lefuttatja a releváns teszteket és a projekt
   statikus ellenőrzéseit. A tesztelést és a review-t a quality agentre hagyja.
-tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
+tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__get-task-focus, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: sonnet
 ---
 

@@ -202,6 +202,17 @@ class Task extends Model implements Searchable
     }
 
     /**
+     * Hand-off messages addressed on this task (agent → agent), oldest first.
+     * Shown on the task timeline alongside comments, visually distinct.
+     *
+     * @return HasMany<AgentMessage, $this>
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(AgentMessage::class)->oldest('id');
+    }
+
+    /**
      * Files attached to this task, so an agent can reference them.
      *
      * @return BelongsToMany<Attachment, $this>

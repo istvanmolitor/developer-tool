@@ -1,163 +1,359 @@
-# Terv: Legacy modernizáció — régi rendszerből nulláról újraírt projekt
+# Terv: Feladatátadás a kontextus túlterhelése nélkül
 
-## 1. Cél és folyamat
+## 1. A probléma
 
-A projekt-létrehozásba épüljön be egy új lehetőség: **legacy projektből új projekt
-létrehozása**. Amikor ezt választjuk (megadva a régi repó linkjét és a cél-stacket):
+Az agentek ma így adják át egymásnak a munkát:
 
-1. **létrejön az új, üres projekt** a megadott cél-stackben (greenfield),
-2. a **régi rendszer a projekt `legacy/` mappájába klónozódik** *olvasható referenciaként*,
-3. **automatikusan létrejön egy feladat a `legacy-analyst` agentnek**, aki a `legacy/`
-   kódból funkcionális dokumentációt ír a `docs/legacy/` mappába.
+1. Az egyik agent **átrendeli a feladatot** a másik agentre (az `update-task`-ban
+   megváltozik az `agent_id`) — ez a `TaskService` soros feldolgozóján keresztül
+   **automatikusan elindítja** a következő agent futását.
+2. Az átadó agent **hozzászólásban hagy üzenetet** (`add-task-comment`): mit
+   csinált, mi a következő lépés.
 
-Innen a meglévő feladat-/auto-run motoron fut tovább a munka: a legacy dokumentáció
-alapján később (külön feladatokkal) készül a migrációs terv és a nulláról újraírás a
-cél-stackben. A régi kódot **nem portoljuk 1:1-ben** — a régi rendszer a *követelmény
-forrása*, az új kód a cél-stack konvenciói szerint készül.
+A fogadó agent a futás elején a `get-task`-kal olvassa be a feladatot, ami
+**a feladat ÖSSZES hozzászólását** visszaadja (lásd `GetTaskTool::run`, a
+`comments => $task->comments->map(...)->all()` rész; az
+`EloquentTaskRepository::findWithDetails` a teljes `comments` relációt betölti).
 
-A lánc első eleme (a `legacy-analyst` feladat) magából a projekt-létrehozásból
-keletkezik — **nem** kell hozzá külön orchestráció vagy állapotgép.
+Következmény: **minden átadásnál egyre hosszabb lesz a hozzászólás-lista**, és
+**minden futás újra beolvassa a teljes, egyre növekvő előzményt**. Az agent
+kontextusa megtelik a korábbi lépések nyers naplójával, és nehezen találja meg,
+mi vonatkozik épp rá — pont a lényeg vész el a sok régi szöveg között.
 
-**Indítás kétféleképpen, azonos eredménnyel:**
-- **Űrlapról** (elsődleges): a projekt-létrehozó felületen a `modernize` mód.
-- **Chatből (opcionális, nem kötelező):** egy agent/chat a `create-project` MCP
-  eszközt hívja `mode: modernize`-zal.
+## 2. Mi történt eddig
 
-Mindkét út a **ugyanabba a provisioning jobba** fut be, így a klón és az automatikus
-`legacy-analyst` feladat ugyanúgy létrejön — a logika egy helyen él, nem duplikálódik.
+Első lépésként **összevontuk az agenteket** (15-ről 7-re: planner / developer /
+quality + project-manager / devops / documentarian / support, lásd
+`agent-roster-consolidation`). Ez az **átadások számát** csökkenti — kevesebb
+kézen megy át egy feladat, tehát kevesebb hozzászólás gyűlik össze.
 
-## 2. Jelenlegi építőkövek (amire építünk)
+Ez szükséges, de nem elég: egy több körös feladat így is hosszú előzményt termel,
+és az továbbra is megmarad, hogy **minden átadáskor az egészet újra kell olvasni**.
+A következő lépés ezt szünteti meg.
 
-| Terület | Fájl / mechanizmus | Szerep a tervben |
+## 3. Mi okozza a bajt
+
+A hozzászólás-lista ma **két különböző dolgot kever össze**:
+
+- a **naplót** (ki mit csinált, időrendben) — ennek nőnie *kell*, ez az
+  előzmény és az audit; és
+- az **átadó üzenetet** (a fogadó agentnek szóló, *aktuális* összefoglalót: hol
+  tart a feladat, mi a te dolgod) — ennek **rövidnek és előre mutatónak** kéne
+  lennie.
+
+Ma a második az elsőbe folyik bele: az átadó üzenet csak egy a sok hozzászólás
+közül, és a fogadó agent a teljes naplót kapja ahelyett, hogy csak az aktuális
+összefoglalót olvasná.
+
+A megoldás: **adjunk az átadó üzenetnek külön, a fogadó agentnek címzett
+csatornát**, és a futás alapból csak ezt az összefoglalót és a feladat lényegét
+kapja. Erre a **már meglévő `agent_messages`** táblát (agent→agent üzenet)
+használjuk, egy **feladathoz kötő `task_id`** mezővel kiegészítve — nem vezetünk
+be új táblát. A hozzászólás-lista marad az, ami: a feladat tartós, ember által is
+olvasható naplója.
+
+## 4. A megoldás
+
+### 4.1 Az átadó üzenet egy feladathoz kötött agent-üzenet lesz
+
+Az `agent_messages` tábla kap egy **`task_id`** mezőt, ami **lehet üres (null)**:
+
+- `task_id = null` — a mai, **feladathoz nem kötött** agent→agent üzenet
+  (változatlanul működik),
+- `task_id = N` — a(z) #N feladathoz tartozó **átadó üzenet**.
+
+Átadáskor az agent két dolgot csinál (a sorrend mindegy, a tényleges indítást az
+átrendelés végzi):
+
+1. **átrendeli a feladatot** a fogadó agentre (`update-task`, mint eddig) — ez
+   indítja el a következő futást;
+2. **küld egy üzenetet** a fogadó agentnek (`send-message`), a **feladat
+   `task_id`-jével**, rögzített, rövid szerkezettel:
+   - **Mit végeztem el,**
+   - **Mi van még hátra** (a te következő konkrét lépésed),
+   - **Mire figyelj** (buktatók, döntések, amiket tudnod kell),
+   - **Hol találod** (hivatkozások a kész munkára: fájlok, `docs/…`, tesztek,
+     lásd 4.5).
+
+Ez **nem** a teljes munkanapló — az a feladat hozzászólásai között marad. Ez az
+üzenet csak az aktuális átadás: a fogadó agentnek címezve, a feladathoz kötve.
+
+### 4.2 Az üzenet megbízható kézbesítése a futásba
+
+A fogadó futás az átadó üzenetet a **karcsú feladat-eszközből** (4.3) kapja meg.
+Ez minden olyan, **az aktuális agentnek címzett, ehhez a feladathoz tartozó**
+üzenetet visszaad, amelyet **az agent utolsó, ezen a feladaton BEFEJEZETT futása óta**
+küldtek (ahol `recipient_agent_id` = az aktuális agent, `task_id` = ez a feladat,
+és az üzenet frissebb, mint az agent legutóbbi befejezett futásának vége ezen a
+feladaton — ha még nem futott rajta, akkor az összes neki szóló üzenet).
+
+Ez pontosan a felvetett esetet kezeli — ha a feladat A-tól átkerül B-hez, majd
+egy új üzenettel visszakerül A-ra:
+
+- A **másodszor csak az új üzenetet** kapja meg, mert a korábbi üzenet az első
+  köréhez tartozott, amit A már elvégzett. A korábbi üzenet **nem vész el**: ott
+  marad az üzenet-előzményben (`list-messages`, kereső), csak nem olvassa újra
+  feleslegesen.
+- Ha viszont **több üzenet érkezik ugyanannak az agentnek ugyanarra a feladatra,
+  mielőtt egyszer is lefutna** (pl. valaki két külön üzenetben pontosít), akkor
+  **mindet megkapja** — nem csak a legutolsót, tehát semmi nem vész el.
+
+**Újraindítás-biztos:** egy megszakadt futás (használati limit, `pause_prompt_runs`)
+nem számít „befejezett futásnak", ezért az időablak nem mozdul — az újraindított
+futás ugyanazokat az üzeneteket látja. A karcsú eszköz ehhez csak **olvas**, nem
+jelöl semmit olvasottnak, és nem is kell: az „amióta utoljára befejeztem egy
+futást" szabály magától gondoskodik róla, hogy ne halmozódjon.
+
+A `list-messages` (a mai postaláda) „egyszer olvasható" működése **változatlan**
+marad a **feladathoz nem kötött** üzenetekre. Az átadó üzenetet szándékosan nem
+ezen keresztül kézbesítjük, hanem a karcsú feladat-eszközön (4.3).
+
+### 4.3 Két eszköz: teljes `get-task` + karcsú, rád szabott nézet
+
+Ma a `get-task` **minden futásnál a teljes feladatot** átadja: a leírást, az
+ÖSSZES hozzászólást és a teljes változásnaplót. A leírás még csak-csak (az a
+feladat stabil definíciója), de a hozzászólás-előzmény futásról futásra nő, és a
+legtöbb automatikus futásnak nincs is szüksége rá — neki csak az kell, **mi a
+dolga most**.
+
+Ezért a `get-task` csonkítása helyett **két eszközünk lesz**:
+
+- **`get-task` — a teljes kontextus (változatlan).** Mindent ad, ahogy ma: leírás,
+  teljes hozzászólás-előzmény, változásnapló, csatolmányok, kapcsolatok. Akkor
+  hívja az agent, ha tényleg az **egész képre** kíváncsi — pl. amikor egy promptban
+  kérdezünk rá a feladatra, vagy mélyebb vizsgálat kell. Ez marad a „nézd meg az
+  egészet" eszköz.
+
+- **Új, karcsú eszköz (pl. `get-task-focus`) — csak a rád szabott lényeg.** Ezt
+  hívja az agent a normál automatikus futásban, elsőként. Csak azt adja vissza,
+  amivel valóban dolgoznia kell, és **nem nő** az átadásokkal:
+  - a feladat **definíciója**: cím, leírás, típus, prioritás, státusz, határidő
+    (a stabil „mi ez a feladat" — ez kell az eligazodáshoz);
+  - **rád van-e osztva** + **blokkolók** (futhatsz-e egyáltalán);
+  - a **neked szóló átadó üzenet(ek)** a 4.2 időablak szerint (a „mit csinálj
+    most");
+  - **mutatók**: csatolmányok és kapcsolatok röviden (link, nem tartalom).
+
+  Amit **nem** ad: a teljes hozzászólás-előzményt és a teljes változásnaplót. Ha
+  az agentnek mégis kell, ott a `get-task` vagy a `list-task-comments`.
+
+Így a normál futás egy **rövid, nem növekvő** csomagot kap (definíció + a neki
+szóló friss üzenet), a teljes előzmény pedig egy külön, szándékos hívásra érhető
+el.
+
+### 4.4 Az átadás szabályai a futtatási promptban
+
+A `task-assignment` prompt (`database/seeders/PromptSeeder.php`, a
+`TaskPromptBuilder` állítja össze) ma azt mondja: „olvasd be a teljes
+hozzászólás-előzményt". Ezt átírjuk:
+
+- **kezdd a karcsú eszközzel** (`get-task-focus`): a feladat definíciója + a neked
+  szóló átadó üzenet. A **teljes** képre (teljes hozzászólás-előzmény, változásnapló)
+  csak akkor hívd a `get-task`-ot, ha valami konkrétat keresel benne;
+- **átadáskor** az átrendelés *mellett* **küldj átadó üzenetet** (`send-message`,
+  a feladat `task_id`-jével) a 4.1 szerkezettel — ne a régi naplóhoz toldj hozzá,
+  és **ne ismételd meg** a már rögzített előzményt;
+- a meglévő „ne pattintsd oda-vissza" és „ha kész, a project-manager zárja" szabály
+  marad.
+
+A **lényegi mechanika** (előbb `get-task-focus`; teljes képhez `get-task`;
+átadáskor átrendelés + `send-message` a `task_id`-vel) ne csak itt, a promptban
+legyen — tedd a **tasks MCP szerver `#[Instructions]` blokkjába és a tool-leírásokba**
+is, mert az **minden** futásba odaér: a taskból indítottba és a chatből indítottba
+egyaránt (lásd 4.7). A `task-assignment` prompt így a **feladat-specifikus** részt
+viszi (dolgozz a #N feladaton; a hurok-elleni „ne pattintsd oda-vissza" / „kész →
+project-manager" őr), a *hogyan*-t pedig az MCP-utasítás adja, egységesen.
+
+> **Megjegyzés.** A „hogyan dolgozz egy feladaton" egységes munkamenetet egy
+> ideig külön **skillbe** akartuk kiszervezni (minimális seed + injektált feladat).
+> A skillt **egyelőre elvetettük** — helyette a megbízhatóan, minden futásba
+> eljutó **MCP-utasítás** a közös hordozó (4.7).
+
+### 4.5 Hivatkozz, ne másold újra
+
+A tartós eredmény az **elkészült munka** (kód, `docs/analysis`, `docs/specs`,
+`docs/plans`, tesztek), nem az üzenet szövege. Az átadó üzenet **mutasson rá** az
+eredményre (útvonal, link), ahelyett hogy a tartalmát bemásolná. Így az üzenet
+rövid marad, a részletek pedig ott maradnak, ahol úgyis karbantartjuk őket.
+
+### 4.6 Üzenet vs. hozzászólás — mi mire való
+
+A taskon mindkettő látszik, de **nem ugyanaz**, és nem váltják ki egymást:
+
+- **Üzenet** (`agent_messages`, taskhoz kötve) — *címzett, átadó utasítás*: „te,
+  most, ezt csináld". Egy konkrét agentnek szól, és a futásába kézbesül (4.2). Ez
+  a feladatátadás mechanizmusa.
+- **Hozzászólás** (`task_comments`) — *nyílt napló mindenkinek*: haladás,
+  eredmény, döntés indoklása, kérdés, és az **ember** által a taskhoz írt
+  megjegyzés vagy utasítás. Nincs címzettje, nem kézbesül senkinek — ott van a
+  feladat auditjában, a weben bárki olvassa.
+
+Miért kell mindkettő:
+
+- **Az ember a hozzászóláson át szól bele.** Az `agent_messages` agent→agent (van
+  `sender_agent_id`), emberi feladó nincs benne. A hozzászólás az ember
+  csatornája a taskhoz — ezt nem adjuk fel.
+- **Nem minden napló átadás.** Egy eredmény- vagy döntésbejegyzés nem egy konkrét
+  következő agentnek szóló utasítás; ez a nyílt naplóba való, nem üzenetbe.
+
+Hogy ne legyen kétszer leírva ugyanaz:
+
+- **átadáskor** a következő lépés utasítása az **üzenetbe** megy (4.4), nem
+  hozzászólásba;
+- **munka közben** a haladás / eredmény / döntés a **hozzászólásba** kerül (vagy
+  még inkább magába az elkészült munkába, 4.5), nem üzenetbe.
+
+### 4.7 Chatből indított munka (nem taskhoz kötött futás)
+
+Előfordul, hogy közvetlenül **chatben** írsz egy agentnek: „foglalkozz a #123
+feladattal". Ez **nem** taskhoz kötött futás: chat-kontextusban
+(`AgentContext::start`, `task_id = null`) a te üzeneted a prompt, nincs mögötte a
+`task-assignment` prompt.
+
+Honnan tudja az agent, mit tegyen? A futás megkapja az agent **MCP-eszközeit** és
+az **MCP-szerverek utasításait** — köztük a tasks szerver `#[Instructions]`
+blokkját, ami leírja a munkafolyamatot és az eszközöket (`get-task-focus`,
+`get-task`, `list-tasks`, `next-task`, `search-tasks`…). Ez **minden** futásban
+jelen van (taskból és chatből is). Tehát az agent ebből tudja, melyik eszközt
+hívja: a megnevezett feladatot a `get-task-focus`/`get-task`-kal beolvassa; ha nem
+egyértelmű, `search-tasks`/`list-tasks`/`next-task`.
+
+Ezért a „feladaton dolgozás" lényegi mechanikáját a **tasks MCP szerver
+`#[Instructions]` blokkjába és a tool-leírásokba** tesszük (4.4) — így taskból ÉS
+chatből **egységesen** elérhető. Ez a parkolt skill szerepét tölti be, de
+garantáltan odaér: az MCP-utasítás a protokoll része, minden futásba bekerül.
+
+## 5. Adatmodell és érintett fájlok
+
+**Migráció** — `agent_messages.task_id` (üres is lehet, kulcs a `tasks` táblára,
+`nullOnDelete`; ha a feladatot törlik, az üzenet feladat nélkülivé válik, nem
+vész el). Index a feladat szerinti kereséshez (pl. `['task_id', 'recipient_agent_id']`).
+
+| Terület | Fájl | Változás |
 |---|---|---|
-| Projekt létrehozás | `ProjectService::createProject`, `resolveNameAndPath`, `creationRules` | új `modernize` mód |
-| Klónozás + provisioning | `Jobs/ProvisionProject`, `ProjectService::cloneRepository` | legacy klón a `legacy/`-ba + strip `.git` |
-| Stack a projektbe | `ProjectStackWriter` (CLAUDE.md managed blokk) | a cél-stack rögzítése |
-| Izolált DB | `ProjectDatabaseProvisioner` | változatlanul, projektenként saját DB |
-| Feladat létrehozás | `TaskService::create` (kötelező útvonal) | auto-feladat a `legacy-analyst`-nak |
-| Auto-run | `auto_start_tasks` flag, soros task-processzor | a feladat elindítja a `legacy-analyst`-ot |
-| Legacy dokumentáció | **új `legacy-analyst` agent** → `docs/legacy/` | funkcionális követelmény-doksi |
-| Doksi → kereshető | `docs` MCP `sync-documents` | a generált doksi beolvasása |
+| Üzenet modell | `app/Models/AgentMessage.php` | `task_id` a `fillable`-be; `task()` reláció; `toDisplayArray` adja a `task_id`-et |
+| Üzenet küldése | `app/Mcp/Tools/SendMessageTool.php` | új, nem kötelező `task` paraméter (a feladat azonosítója) → `task_id` kitöltése |
+| Üzenetek listája | `app/Mcp/Tools/ListMessagesTool.php` | nem kötelező feladat-szűrő (egy feladat üzenetei célzottan lekérhetők) |
+| Repository | `app/Repositories/.../AgentMessageRepository` | metódus: „a feladat + címzett üzenetei egy adott időpont (az agent utolsó befejezett futása) óta" (olvasottnak jelölés nélkül) |
+| Legutóbbi futás | `app/Repositories/.../PromptRunRepository` | metódus: „az agent utolsó BEFEJEZETT (`Completed`) futásának `finished_at`-je ezen a feladaton" — ez adja a 4.2 időablakot |
+| Teljes feladat | `app/Mcp/Tools/GetTaskTool.php` | **VÁLTOZATLAN** — a teljes kontextust adja, mint ma (leírás, teljes hozzászólás-előzmény, változásnapló, csatolmányok, kapcsolatok) |
+| Karcsú eszköz (ÚJ) | `app/Mcp/Tools/GetTaskFocusTool.php` | a feladat definíciója + a neki szóló átadó üzenet(ek) (4.2 időablak) + blokkolók + mutatók; a teljes hozzászólás-előzményt és változásnaplót **nem** adja |
+| Eszköz regisztrálás | `app/Mcp/Servers/TaskServer.php` | az új `get-task-focus` eszköz felvétele a tasks MCP eszközlistába |
+| Karcsú betöltés | `app/Repositories/.../TaskRepository` | könnyű lekérdezés a focus eszköznek: a feladat magja (cím/leírás/státusz) hozzászólás-előzmény nélkül |
+| Hozzászólás-lista | `app/Mcp/Tools/ListTaskCommentsTool.php` | lapozás (a teljes előzmény igény szerint) — a `get-task` érintetlen marad |
+| tasks MCP utasítások | `app/Mcp/Servers/TaskServer.php` (`#[Instructions]`) + a `get-task` / `get-task-focus` tool-leírások | a „feladaton dolgozás" mechanikája (focus→get-task; átadás = átrendelés + `send-message`), hogy taskból ÉS chatből egységes legyen (4.4, 4.7) |
+| Futtatási prompt | `database/seeders/PromptSeeder.php` (`task-assignment`) | a 4.4 feladat-specifikus része; a `TaskPromptBuilder` nem változik |
+| Web felület | a feladat nézete (Vue) | a feladathoz tartozó üzenetek megjelenítése a feladat idővonalán, a hozzászólásoktól **vizuálisan megkülönböztetve** (az üzenet mutatja a küldő→címzett agentet; a hozzászólás nyílt bejegyzés) — lásd 4.6 |
 
-## 3. Központi tervezési döntések *(mind eldöntött)*
+A `TaskService` átadás- és sor-logikája (`enforceDoneHandoff`, `processQueue`,
+`held_by`) **nem változik** — a gond a kontextus mérete, nem a vezérlés. Az
+átrendelés marad a futás kiváltója; az átadó üzenet csak a *tartalom*.
 
-### 3.1 Hol él a régi kód?
-A legacy forrás az **új projekt könyvtárán belül**, dedikált, csak olvasható
-almappában: **`legacy/`**.
+## 6. Megvalósítási fázisok
 
-- Az agentek a projekt könyvtárból futnak, így a `legacy/`-t közvetlenül `Read`/`Grep`-elhetik.
-- Az új (cél) kód a projekt **gyökerében** készül, ahol a `CLAUDE.md`/stack érvényes.
-- Klónozás után a `legacy/.git`-et **eltávolítjuk** (ne ágyazódjon be idegen repó),
-  és a `legacy/`-t felvesszük a cél projekt **`.gitignore`**-jába.
-- A `CLAUDE.md`-ba kerül egy szabály: *„a `legacy/` mappa CSAK OLVASHATÓ referencia,
-  SOHA ne szerkeszd; az új kód a gyökérben készül."*
-- A legacy `.env` és titkok **nem** másolódnak az új kódba és **nem** kerülnek a doksiba.
+### 1. fázis — `agent_messages.task_id` + küldés/olvasás
+- Migráció a `task_id` mezőre; `AgentMessage` (`fillable`, `task()` reláció,
+  `toDisplayArray`).
+- `SendMessageTool` `task` paraméter; `AgentMessageRepository` a „feladat +
+  címzett legutóbbi üzenete" lekérdezéssel.
+- **Teszt:** feladathoz kötött üzenet küldése és visszaolvasása; a `task_id`
+  nélküli (mai) út változatlanul működik.
 
-### 3.2 Új projekt mód: `modernize`
-A meglévő `existing`/`new`/`git` mellé egy **negyedik mód: `modernize`**.
-Bemenet: **`name` (kötelező)**, `legacy_git_url` (kötelező), `stack_id` (kötelező —
-a cél-stack), opcionális `description`/`stack_notes`.
+### 2. fázis — karcsú `get-task-focus` eszköz (a fő nyereség)
+- Új `GetTaskFocusTool` + regisztrálás a `TaskServer`-ben; könnyű feladat-lekérdezés
+  (mag, hozzászólás-előzmény nélkül).
+- A `PromptRunRepository`-ben az „agent utolsó befejezett futása ezen a feladaton"
+  lekérdezés; a focus eszköz ez alapján illeszti be az aktuális agentnek címzett,
+  az ablakon belüli üzeneteket — **olvasottnak jelölés nélkül**.
+- A `get-task` **nem változik** (teljes kontextus marad).
+- **Teszt:**
+  - a focus eszköz a definíciót + a neki szóló, az ablakon belüli üzeneteket adja,
+    a teljes hozzászólás-előzményt **nem**;
+  - az utolsó befejezett futás óta érkezett összes neki szóló üzenetet adja (több
+    üzenet is, ha több jött);
+  - egy korábbi, már befejezett körhöz tartozó üzenetet NEM ad (a felvetett A→B→A
+    eset: másodszor csak az új üzenet);
+  - más agentnek címzettet nem;
+  - megszakadt (nem befejezett) futás után az újraindított futás ugyanazokat kapja;
+  - a `get-task` továbbra is a teljes kontextust adja.
 
-A **megadott névvel** jön létre az **üres** projekt (a név NEM a git URL-ből
-származik, mint `git` módban — mint a `new` mód), és **ebbe a projektbe** klónozódik a
-legacy a `legacy/` almappába. A projekt gyökere üresen indul.
+### 3. fázis — mechanika az MCP-utasításba + prompt
+- A tasks MCP **`#[Instructions]`** és a `get-task` / `get-task-focus`
+  **tool-leírások** frissítése a „feladaton dolgozás" mechanikájával (előbb
+  `get-task-focus`; teljes képhez `get-task`; átadás = átrendelés + `send-message`
+  a `task_id`-vel) — így taskból és chatből is egységes (4.4, 4.7).
+- A `PromptSeeder` `task-assignment` átírása a feladat-specifikus részre (dolgozz a
+  #N feladaton; a hurok-elleni őr marad).
+- **Teszt:** a tasks MCP utasítás tartalmazza a focus→get-task és az átadás
+  mechanikát; az összeállított prompt a feladatra + a hurok-elleni szabályra utasít.
 
-### 3.3 `legacy-analyst` agent → `docs/legacy/`
-Dedikált **`legacy-analyst`** agent készül (nem a `documentarian`, mert annak briefje
-„a jelenlegi kódot dokumentáld as-is" — ez 1:1 portra csábít). A `legacy-analyst` a
-régi rendszert *követelményként* írja le: funkciók, felhasználói folyamatok,
-útvonalak/endpointok, adatmodell, üzleti szabályok, integrációk, ütemezett jobok —
-**nem** a régi kód szerkezetét. A doksi a **`docs/legacy/`** mappába kerül.
+### 4. fázis — web felület
+- A feladathoz tartozó átadó üzenet(ek) megjelenítése a feladat idővonalán,
+  vizuálisan megkülönböztetve a hozzászólásoktól.
+- **Teszt:** komponens/feature teszt a feladathoz kötött üzenet megjelenítésére.
 
-### 3.4 A `legacy-analyst` feladat automatikus létrejötte
-A feladatot a **provisioning befejezése után** hozzuk létre (`TaskService`-en át, a
-`tasks-go-through-taskservice` konvenció szerint), amikor a `legacy/` már a lemezen van,
-így az agent tud miből dolgozni. A feladat a **új projektre** szól, **`legacy-analyst`**
-agentre rendelve, `auto_run` a globális `auto_start_tasks` szerint — ha be van kapcsolva,
-az auto-run motor magától elindítja az agentet.
+## 7. Mi marad változatlan
 
-## 4. Adatmodell változás
+- **A feladathoz nem kötött üzenetküldés** (`task_id = null`): a mai
+  `send-message` / `list-messages` postaláda (egyszer olvasható) ugyanúgy működik.
+- **A `get-task` nem változik** — továbbra is a teljes kontextust adja (leírás,
+  teljes hozzászólás-előzmény, változásnapló). A karcsúság egy **új, külön**
+  eszközből (`get-task-focus`) jön, nem a `get-task` megcsonkításából (4.3).
+- **A hozzászólások nem vesznek el és nem tömörülnek** — a teljes előzmény
+  megmarad (audit, web felület, `search-comments`). A normál futás csak nem a
+  `get-task`-ot hívja alapból, hanem a karcsú eszközt.
+- A `TaskService` átadási és sor-szabályai érintetlenek
+  (`taskservice-auto-run-loop-prevention`, `task-queue-serial-processor`).
 
-`projects` tábla (migráció):
-- `legacy_git_url` — string, nullable (a régi rendszer repója; csak `modernize` módban).
+## 8. Kockázatok és döntések
 
-`Project` modell: `legacy_git_url` felvétele a `fillable`-be. (Nincs új enum vagy
-stádium-oszlop.)
-
-## 5. Megvalósítási fázisok
-
-### 1. fázis — `modernize` mód + adatmodell (backend)
-- Migráció a `legacy_git_url` oszlopra; `Project::$fillable` kiegészítés.
-- `ProjectService`:
-  - `resolveNameAndPath`: `modernize` mód — a név az **explicit `name`** mezőből (mint
-    `new`), NEM a `legacy_git_url`-ből. Az üres projekt ezzel a névvel jön létre, ide
-    klónozódik a legacy a `legacy/`-ba.
-  - `creationRules`/`creationMessages`: `mode` elfogadja a `modernize`-ot; **`name`
-    kötelező** (explicit); `legacy_git_url` kötelező + `isAllowedGitUrl`; `stack_id`
-    **kötelező** ebben a módban; a cél könyvtár ne létezzen (mint `git`/`new`).
-  - `createProject`: `modernize` módnál `provision_status = Pending` és
-    `ProvisionProject::dispatch` (a klón háttérben fut).
-- **Teszt:** `ProjectStackTest`/`StacksTest` mintájára unit + feature teszt a mód
-  validációjára (kötelező URL + stack) és a projekt létrejöttére.
-
-### 2. fázis — Provisioning: legacy klón a `legacy/`-ba
-- Új service metódus: `cloneRepositoryInto(string $url, string $projectPath, string $subdir = 'legacy')`
-  — `--depth 1` klón a `legacy/`-ba, majd `legacy/.git` törlése; a projekt gyökerébe
-  `.gitignore` írása/kiegészítése `legacy/` bejegyzéssel.
-- `ProvisionProject::handle`: ha `legacy_git_url` van → a **gyökér üres marad**, a legacy a
-  `legacy/`-ba kerül; marad a DB-provision + `ProjectStackWriter::write` + sandbox.
-  A `CLAUDE.md`-ba a „`legacy/` csak olvasható" szabály hozzáírása (külön managed blokk).
-- **Teszt:** a klón-cél (`legacy/`), a `.git` eltávolítás és a `.gitignore` bejegyzés
-  (Process mock), valamint hogy a gyökér üres marad.
-
-### 3. fázis — `legacy-analyst` agent
-- Új `.claude/agents/legacy-analyst.md` (lásd `editing-agents` skill: `.md` + DB kétirányú sync):
-  brief = *a `legacy/`-ból funkcionális követelmény-doksit írj a `docs/legacy/` mappába;
-  mit csinál a rendszer (nem a kódszerkezetet); titkokat redaktálj; a `legacy/`-t ne szerkeszd*.
-  Eszközök/model a `documentarian`-hoz hasonlóan, kiegészítve a `docs` MCP `sync-documents`
-  eszközzel, hogy a doksit a végén be is olvassa.
-- Agent-sync: az új `.md` bekerül a DB `agents` táblába, hogy feladatra rendelhető legyen.
-- **Teszt:** agent-sync teszt (a `.md` → DB sor a helyes briefhgel/eszközökkel).
-
-### 4. fázis — Auto-feladat a `legacy-analyst`-nak
-- A **provisioning végén** (ha `legacy_git_url` van) `TaskService::create($project, [...])`:
-  cím pl. „Legacy rendszer dokumentálása", típus dokumentáció, `legacy-analyst` agentre,
-  `auto_run` a `auto_start_tasks` flag szerint. A feladat leírása utasítja az agentet:
-  olvasd a `legacy/`-t, írd a `docs/legacy/`-t, majd `sync-documents`.
-- A `legacy-analyst` Agent sor feloldása név szerint; ha nincs (sync nem futott), a feladat
-  agent nélkül jön létre + hibajelzés a projekt provision-hibájába, ne dőljön el a provisioning.
-- **Teszt:** `modernize` projekt provisioning után létrejön 1 feladat a `legacy-analyst`-ra a
-  helyes projekten; nem-`modernize` projektnél nem jön létre feladat.
-
-### 5. fázis — UI + MCP (létrehozás)
-- Projekt-létrehozó űrlap (`resources/js/pages/Projects/…`): `modernize` mód — legacy git
-  URL mező + **kötelező** stack választó.
-- MCP: `CreateProjectTool` schema bővítése `mode: modernize` + `legacy_git_url` + `stack`
-  (név vagy id) paraméterrel, hogy agentből/chatből is indítható legyen.
-- Projekt detail: egyszerű jelölés, hogy ez modernizációs projekt (legacy repó URL +
-  link a `docs/legacy/`-hoz és a `legacy-analyst` feladathoz).
-- **Teszt:** feature teszt a controller store-ra (`modernize` mód) + MCP tool teszt.
-
-## 6. Biztonsági és éles szempontok
-- **Titkok:** a `legacy/.env` és kulcsok nem másolódnak az új kódba, és a doksiból
-  redaktálandók (a `legacy-analyst` briefben kötelező).
-- **Idegen repó:** `legacy/.git` törlése, `legacy/` a `.gitignore`-ban.
-- **Nagy repók:** `--depth 1`, a meglévő `clone_timeout` újrahasznosítása.
-- **DB-izoláció:** változatlanul projektenként saját DB (`ProjectDatabaseProvisioner`);
-  a modernizáció soha nem nyúl a control-plane `laravel` DB-hez.
-- **Provisioning robosztusság:** a feladat-létrehozás hibája (pl. hiányzó agent) ne
-  bukatassa el a provisioningot — a projekt és a klón maradjon ép.
-
-## 7. Scope határok és későbbi fázisok
-A v1 a **létrehozás → klón → `legacy-analyst` feladat** láncot építi meg. Később,
-a legacy doksi elkészülte után:
-- a **migrációs terv** (`planner`) és a **nulláról újraíró feladatok** (`project-manager`/
-  `developer`) létrehozása — v1-ben ezt ember vagy a PM indítja; később automatizálható
-  (pl. a `legacy-analyst` feladat befejezésére kötött következő feladat).
-- Automatikus **adatmigráció** (a régi DB adatai) — külön, későbbi fázis.
-- Részleges/inkrementális (strangler-fig) átállás — v1 tiszta greenfield újraírás.
-
-## 8. Nyitott kérdések
-Nincs — a tervezési döntések lezárva: `legacy/` mappa + gitignore, dedikált
-`legacy-analyst` → `docs/legacy/`, és a `legacy-analyst` feladat automatikus
-létrejötte a projekt-létrehozásból (provisioning után).
+- **Döntés — `agent_messages` (a `task_id`-vel) tárolja az átadó üzenetet.**
+  A meglévő agent→agent üzenet-táblát használjuk, nem vezetünk be új táblát vagy
+  hozzászólás-típust: a küldő→címzett viszony, az MCP-eszközök és a kereső ingyen
+  adódik. A feladathoz kötést az **üres is lehető `task_id`** adja — `null` = mai,
+  feladat nélküli üzenet; kitöltve = átadás.
+- **Melyik üzeneteket kapja meg az agent.** Nem „csak a legutolsót", hanem
+  **minden neki szólót, amióta utoljára befejezett egy futást ezen a feladaton**
+  (4.2). Így ha több üzenet gyűlik össze egy körre, egyiket sem veszítjük el; ha
+  pedig a feladat elkerül és később visszatér, a már lezárt körhöz tartozó régi
+  üzenetet nem olvassa újra. A régi üzenet nem vész el, csak nem ismétlődik.
+- **Újraindítás-biztonság.** Az `agent_messages` postaláda „egyszer olvasható"
+  működése önmagában kockázatos lenne (a `list-messages` olvasottnak jelöl; egy
+  megszakadt futás „elhasználná" az üzenetet). Ezért az átadó üzenetet **nem** a
+  `list-messages`-en kézbesítjük, hanem a karcsú eszköz **olvasottnak jelölés
+  nélkül** mutatja az időablakon belüli üzeneteket. A kontextus feldagadását nem
+  az olvasottnak jelölés akadályozza meg, hanem az „amióta utoljára befejeztem egy
+  futást" időablak — ez újraindításkor sem mozdul (a megszakadt futás nem
+  befejezett), így a retry ugyanazt látja.
+- **Döntés — a `get-task` csonkítása helyett új, karcsú eszköz.** A `get-task`
+  minden futásnál a teljes feladatot adta (a növekvő hozzászólás-előzményt is), de
+  a legtöbb automatikus futásnak csak az kell, mi a dolga most. A `get-task`-ot
+  **nem csonkítjuk** (marad a teljes kontextus eszköze — pl. promptban egy
+  kérdéshez), hanem **új eszközt adunk** (`get-task-focus`), ami csak a definíciót
+  + a neki szóló átadó üzenetet adja. Két tiszta szerep, nem egy megcsonkított
+  eszköz.
+- **Elvetve, átgondolásra vár — közös „munkamenet" skill + injektált seed.** Egy
+  ideig a *hogyan dolgozz egy feladaton* egységes munkamenetet egy közös
+  `working-on-tasks` skillbe akartuk tenni (minimális seed + a feladat
+  injektálása). Ezt **egyelőre elvetettük** — a munkamenet a futtatási promptban
+  marad (4.4). (Megőrzött részletek a rethinkhez: a futás `--agents` inline indul,
+  a skilleket a `/workspace/.claude/skills` vagy a megosztott `claude-config`
+  volume `/claude-config/skills` alól olvasná; nyitott kérdés, hogy a `claude -p`
+  headless betölti-e a skilleket.)
+- **Döntés — az ember instrukciói nem a worker-agent fókuszán át jönnek.** Az
+  ember kétféleképpen irányít: (1) megkéri a **project-manager** agentet
+  (üzenet/chat), aki rendesen megírt feladatokat hoz létre — az instrukció a
+  feladat **leírásába** kerül, amit a worker a `get-task-focus`-ban lát; (2)
+  közvetlenül **állítja a feladatok státuszát/mezőit** a weben, amivel a sorban
+  futást vezérli. Ezért a `get-task-focus` = definíció + a neki szóló átadó üzenet
+  **elég** — nincs szükség emberi hozzászólást a fókuszba húzni. A hozzászólás
+  marad a beszélgetés/audit csatornája (4.6), nem átadó-utasítás.
+- **Audit a feladat oldalán.** Mivel az átadó üzenet nem a hozzászólások közé
+  kerül, a feladat web felületén külön meg kell jeleníteni a feladathoz tartozó
+  üzeneteket — különben elvész a „ki mit adott át ezen a feladaton" láthatóság
+  (4. fázis).
+- **Agentek fegyelme.** A rövid, előre mutató üzenet megírása a prompton múlik.
+  Ha egy agent mégis túl sokat ír, az egy üzenetbe kerül, nem a naplóba; a kár
+  korlátozott, később szigorítható (pl. hosszkorlát az üzenetre).
+- **Nincs nyitott akadály** — a fázisok sorban, egymástól függetlenül
+  szállíthatók; a 2. fázis adja a fő nyereséget.

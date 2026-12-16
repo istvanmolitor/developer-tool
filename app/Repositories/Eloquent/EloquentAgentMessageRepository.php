@@ -63,12 +63,13 @@ class EloquentAgentMessageRepository extends EloquentRepository implements Agent
             ->get();
     }
 
-    public function inboxFor(Project $project, Agent $recipient, bool $unreadOnly, int $limit): EloquentCollection
+    public function inboxFor(Project $project, Agent $recipient, bool $unreadOnly, int $limit, ?int $taskId = null): EloquentCollection
     {
         return $this->newQuery()
             ->with(['sender:id,name', 'recipient:id,name'])
             ->whereBelongsTo($project)
             ->where('recipient_agent_id', $recipient->id)
+            ->when($taskId !== null, fn ($query) => $query->where('task_id', $taskId))
             ->when($unreadOnly, fn ($query) => $query->unread())
             ->when(
                 $unreadOnly,
@@ -76,6 +77,17 @@ class EloquentAgentMessageRepository extends EloquentRepository implements Agent
                 fn ($query) => $query->latest('id'),
             )
             ->limit($limit)
+            ->get();
+    }
+
+    public function forTaskSince(int $taskId, int $recipientAgentId, ?\Carbon\CarbonInterface $since): EloquentCollection
+    {
+        return $this->newQuery()
+            ->with('sender:id,name')
+            ->where('task_id', $taskId)
+            ->where('recipient_agent_id', $recipientAgentId)
+            ->when($since !== null, fn ($query) => $query->where('created_at', '>', $since))
+            ->oldest('id')
             ->get();
     }
 

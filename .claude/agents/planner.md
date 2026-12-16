@@ -9,7 +9,7 @@ description: >-
   fájlok, lépések, adatmodell, tesztstratégia). Az eredményt a `docs/analysis/`,
   `docs/specs/` és `docs/plans/` mappákba írja. NEM ír alkalmazáskódot — a
   megvalósítás a developer dolga.
-tools: Read, Grep, Glob, Bash, Write, Edit, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
+tools: Read, Grep, Glob, Bash, Write, Edit, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__get-task-focus, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__messages__search-messages
 model: opus
 ---
 

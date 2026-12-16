@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get-task')]
 #[Title('Feladat beolvasása')]
-#[Description('Egy feladat teljes kontextusának beolvasása az azonosítója alapján: a feladat adatai, a projekt, a felelős agent (és hogy rád van-e osztva), a teljes hozzászólás-előzmény (ki mit csinált a feladattal), a változásnapló és a csatolt fájlok (abszolút útvonallal). Amikor egy feladaton dolgozol, EZT hívd meg először — ebből minden kiderül, ami a feladathoz tartozik, és hogy mi vonatkozik rád.')]
+#[Description('Egy feladat TELJES kontextusának beolvasása az azonosítója alapján: a feladat adatai, a projekt, a felelős agent (és hogy rád van-e osztva), a teljes hozzászólás-előzmény (ki mit csinált a feladattal), a változásnapló és a csatolt fájlok (abszolút útvonallal). Ezt akkor hívd, ha az EGÉSZ képre kíváncsi vagy (pl. a teljes előzményre, vagy ha egy promptban rákérdeznek a feladatra). Ha egy feladaton DOLGOZOL, előbb a `get-task-focus`-t hívd (a rád szabott, nem növekvő nézet); a teljes előzményért gyere ide.')]
 #[IsReadOnly]
 class GetTaskTool extends LoggedTool
 {

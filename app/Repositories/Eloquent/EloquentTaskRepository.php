@@ -59,6 +59,21 @@ class EloquentTaskRepository extends EloquentRepository implements TaskRepositor
             ->first();
     }
 
+    public function findForFocus(int|string $id): ?Task
+    {
+        return $this->newQuery()
+            ->with([
+                'project',
+                'agent',
+                'attachments.project',
+                'attachments.tasks:id',
+                'outgoingLinks.target:id,title,status,project_id',
+                'incomingLinks.source:id,title,status,project_id',
+            ])
+            ->whereKey($id)
+            ->first();
+    }
+
     public function searchWithinProject(Project $project, string $term, ?int $excludeId, int $limit): Collection
     {
         return $this->newQuery()

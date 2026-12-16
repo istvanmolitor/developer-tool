@@ -10,6 +10,7 @@ use App\Enums\TaskType;
 use App\Exceptions\TaskHandoffException;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
+use App\Models\AgentMessage;
 use App\Models\Attachment;
 use App\Models\Project;
 use App\Models\Questionnaire;
@@ -148,6 +149,10 @@ class TaskController extends Controller
                 ->with(['user:id,name', 'agent:id,name'])
                 ->get()
                 ->map(fn (TaskComment $comment): array => $comment->toDisplayArray()),
+            'messages' => $task->messages()
+                ->with(['sender:id,name', 'recipient:id,name'])
+                ->get()
+                ->map(fn (AgentMessage $message): array => $message->toDisplayArray()),
             'attachments' => $task->attachments()
                 ->orderBy('attachments.id')
                 ->get()

@@ -109,6 +109,19 @@ class EloquentPromptRunRepository extends EloquentRepository implements PromptRu
             ->find($id);
     }
 
+    public function lastFinishedAtForAgentOnTask(int $taskId, int $agentId): ?CarbonInterface
+    {
+        $finishedAt = $this->newQuery()
+            ->where('status', PromptRunStatus::Completed)
+            ->whereNotNull('finished_at')
+            ->whereHas('agentContext', fn (Builder $context) => $context
+                ->where('task_id', $taskId)
+                ->where('agent_id', $agentId))
+            ->max('finished_at');
+
+        return $finishedAt === null ? null : \Illuminate\Support\Carbon::parse($finishedAt);
+    }
+
     /**
      * @return Builder<PromptRun>
      */

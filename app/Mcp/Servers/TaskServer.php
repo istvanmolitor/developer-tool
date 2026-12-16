@@ -5,6 +5,7 @@ namespace App\Mcp\Servers;
 use App\Mcp\Tools\AddTaskCommentTool;
 use App\Mcp\Tools\CreateTaskTool;
 use App\Mcp\Tools\DeleteTaskTool;
+use App\Mcp\Tools\GetTaskFocusTool;
 use App\Mcp\Tools\GetTaskTool;
 use App\Mcp\Tools\LinkTasksTool;
 use App\Mcp\Tools\ListTaskCommentsTool;
@@ -33,17 +34,25 @@ use Laravel\Mcp\Server\Tool;
     1. Hívd a `list-tasks` eszközt egy projekt feladatainak listázásához
        (opcionálisan szűrj státuszra: draft, todo, in_progress, done, closed).
        A hozzád rendelt következő feladatot a `next-task` eszközzel kérdezheted le.
-    2. Amikor egy konkrét feladaton dolgozol, előbb a `get-task` eszközzel olvasd be
-       a teljes kontextusát (adatok, projekt, felelős agent, hozzászólás-előzmény,
-       változásnapló, csatolt fájlok) — ebből derül ki, mi vonatkozik rád.
-    3. Új feladatot a `create-task`, módosítást a `update-task`, törlést a
-       `delete-task` eszközzel végezhetsz.
-    3. Egy feladat hozzászólásait a `list-task-comments` eszközzel olvashatod,
-       új hozzászólást (pl. haladás, kérdés, eredmény) az `add-task-comment`
-       eszközzel írhatsz.
-    4. Ha nem tudod, melyik feladatról van szó, keress: a `search-tasks` a
+    2. Amikor egy konkrét feladaton dolgozol, ELŐBB a `get-task-focus` eszközt
+       hívd (task_id): ez a rád szabott, lényegre törő nézet — a feladat
+       definíciója, hogy rád van-e osztva, a NEKED szóló átadó üzenetek (mit
+       csinálj most), a blokkolók és a mutatók. Ezzel kezdj. A TELJES kontextusra
+       (teljes hozzászólás-előzmény, változásnapló) csak akkor hívd a `get-task`-ot,
+       ha valami konkrétat keresel benne.
+    3. ÁTADÁS másik agentnek: két lépés. (a) rendeld át a feladatot az `update-task`
+       `agent` mezőjével; (b) küldj a fogadó agentnek egy átadó üzenetet a messages
+       szerver `send-message` eszközével, a feladat `task_id`-jével — röviden: mit
+       végeztél el, mi van hátra (a következő lépés), mire figyeljen, hol találja a
+       kész munkát. Az átrendelés automatikusan elindítja a fogadó agentet, aki az
+       üzenetet a `get-task-focus`-ban kapja meg. NE a teljes naplót ismételd a
+       hozzászólásban; az átadó utasítás az üzenetbe való.
+    4. A haladást/eredményt `add-task-comment`-tel naplózd (nyílt napló, audit);
+       a `list-task-comments` olvassa vissza. Új feladatot a `create-task`,
+       módosítást a `update-task`, törlést a `delete-task` eszközzel végezhetsz.
+    5. Ha nem tudod, melyik feladatról van szó, keress: a `search-tasks` a
        feladatok címében és leírásában, a `search-comments` a hozzászólásokban
-       keres szabad szöveggel. A találat azonosítójával utána `get-task`.
+       keres szabad szöveggel. A találat azonosítójával utána `get-task-focus`.
 
     A feladatok közé Jira-szerű kapcsolatok állíthatók be a `link-tasks`
     eszközzel (forrás → típus → cél), törölni a `unlink-tasks` eszközzel lehet.
@@ -80,6 +89,7 @@ class TaskServer extends Server
         ListTasksTool::class,
         NextTaskTool::class,
         GetTaskTool::class,
+        GetTaskFocusTool::class,
         CreateTaskTool::class,
         UpdateTaskTool::class,
         DeleteTaskTool::class,

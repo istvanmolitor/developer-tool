@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\ResolvesMessagingContext;
 use App\Repositories\Contracts\AgentMessageRepository;
+use App\Repositories\Contracts\TaskRepository;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -25,6 +26,7 @@ class SendMessageTool extends LoggedTool
         $validated = $request->validate([
             'to' => ['required', 'string'],
             'body' => ['required', 'string', 'max:20000'],
+            'task_id' => ['nullable', 'integer'],
             'project' => ['nullable', 'string'],
             'agent' => ['nullable', 'string'],
         ]);
@@ -47,8 +49,21 @@ class SendMessageTool extends LoggedTool
             return Response::error('Saját magadnak nem küldhetsz üzenetet.');
         }
 
+        // A task-bound message hands off a specific task; the task must belong to
+        // the messaging project, so the hand-off is delivered on the right task.
+        $taskId = $validated['task_id'] ?? null;
+
+        if ($taskId !== null) {
+            $task = app(TaskRepository::class)->find($taskId);
+
+            if ($task === null || $task->project_id !== $project->id) {
+                return Response::error("Nincs {$taskId} azonosítójú feladat ebben a projektben.");
+            }
+        }
+
         $message = $this->messages->create([
             'project_id' => $project->id,
+            'task_id' => $taskId,
             'sender_agent_id' => $sender->id,
             'recipient_agent_id' => $recipient->id,
             'body' => $validated['body'],
@@ -73,6 +88,8 @@ class SendMessageTool extends LoggedTool
             'body' => $schema->string()
                 ->description('Az üzenet szövege.')
                 ->required(),
+            'task_id' => $schema->integer()
+                ->description('Opcionális: ha ez az üzenet egy feladat átadása, a feladat azonosítója. A címzett a get-task-focus eszközben kapja meg a feladaton dolgozva. Üresen hagyva feladathoz nem kötött üzenet.'),
             ...$this->messagingContextSchema($schema),
         ];
     }

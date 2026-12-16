@@ -30,6 +30,7 @@ class ListMessagesTool extends LoggedTool
     {
         $validated = $request->validate([
             'unread_only' => ['nullable', 'boolean'],
+            'task_id' => ['nullable', 'integer'],
             'project' => ['nullable', 'string'],
             'agent' => ['nullable', 'string'],
         ]);
@@ -44,7 +45,7 @@ class ListMessagesTool extends LoggedTool
         $unreadOnly = $validated['unread_only'] ?? true;
 
         $messages = $this->messages
-            ->inboxFor($project, $recipient, $unreadOnly, self::LIMIT)
+            ->inboxFor($project, $recipient, $unreadOnly, self::LIMIT, $validated['task_id'] ?? null)
             ->sortBy('id')
             ->values();
 
@@ -70,6 +71,8 @@ class ListMessagesTool extends LoggedTool
         return [
             'unread_only' => $schema->boolean()
                 ->description('Csak az olvasatlan üzenetek (alapértelmezett: true). false esetén a legutóbbi 50 üzenet olvasottal együtt.'),
+            'task_id' => $schema->integer()
+                ->description('Opcionális: csak az ehhez a feladathoz kötött üzenetek.'),
             ...$this->messagingContextSchema($schema),
         ];
     }

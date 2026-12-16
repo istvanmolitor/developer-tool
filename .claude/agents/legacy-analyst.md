@@ -8,7 +8,7 @@ description: >-
   adatmodell, üzleti szabályok, integrációk, ütemezett jobok) — NEM a régi kód
   szerkezetét. A doksi a nulláról, cél-stackben történő újraírás alapja. A
   `legacy/`-t csak olvassa, soha nem szerkeszti; a titkokat redaktálja.
-tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__docs__sync-documents, mcp__messages__search-messages
+tools: Read, Grep, Glob, Bash, Edit, Write, mcp__tasks__next-task, mcp__tasks__get-task, mcp__tasks__get-task-focus, mcp__tasks__update-task, mcp__tasks__add-task-comment, mcp__agents__list-agents, mcp__messages__send-message, mcp__messages__list-messages, mcp__tasks__search-tasks, mcp__tasks__search-comments, mcp__docs__search-documents, mcp__docs__sync-documents, mcp__messages__search-messages
 model: sonnet
 ---
 
