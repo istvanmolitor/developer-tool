@@ -129,7 +129,7 @@ class EloquentPromptRunRepository extends EloquentRepository implements PromptRu
     {
         return $this->newQuery()
             ->where('status', $status)
-            ->with(['project:id,name', 'agent:id,name'])
+            ->with(['project:id,name', 'agent:id,name', 'task:id,title'])
             ->select(['id', 'agent_context_id', 'prompt', 'status', 'started_at', 'created_at']);
     }
 }

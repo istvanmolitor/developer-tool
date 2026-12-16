@@ -26,6 +26,7 @@ import {
 import { dashboard } from '@/routes';
 import { edit as appSettings } from '@/routes/app-settings';
 import { index as promptRuns } from '@/routes/prompt-runs';
+import projects from '@/routes/projects';
 import tasks from '@/routes/tasks';
 
 type CostWindow = {
@@ -41,6 +42,7 @@ type QueuedRun = {
     created_at: string;
     project: { id: number; name: string } | null;
     agent: { id: number; name: string } | null;
+    task: { id: number; title: string } | null;
 };
 
 const props = defineProps<{
@@ -209,6 +211,25 @@ function elapsed(since: string | null): string {
                                 <Clock class="size-3" />
                                 {{ elapsed(run.started_at) }}
                             </span>
+                            <Button
+                                v-if="run.task && run.project"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="-mt-1 shrink-0"
+                                :title="`Feladat: ${run.task.title}`"
+                                as-child
+                            >
+                                <Link
+                                    :href="
+                                        projects.tasks.show({
+                                            project: run.project.name,
+                                            task: run.task.id,
+                                        }).url
+                                    "
+                                >
+                                    <ListTodo class="size-4" />
+                                </Link>
+                            </Button>
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
