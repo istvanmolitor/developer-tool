@@ -48,6 +48,7 @@ type Task = {
     created_at: string | null;
     updated_at: string | null;
     agent: { id: number; name: string; avatar_url: string | null } | null;
+    sprint: { id: number; name: string; status: string } | null;
     creator: Creator;
 };
 
@@ -292,6 +293,13 @@ function run(): void {
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-muted-foreground">Határidő</span>
                             <span>{{ formatDate(task.due_date) }}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-muted-foreground">Sprint</span>
+                            <Badge v-if="task.sprint" variant="outline">
+                                {{ task.sprint.name }}
+                            </Badge>
+                            <span v-else class="text-muted-foreground">—</span>
                         </div>
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-muted-foreground"

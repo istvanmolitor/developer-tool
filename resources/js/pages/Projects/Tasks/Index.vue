@@ -3,6 +3,7 @@ import { Head, Link, router } from "@inertiajs/vue3";
 import {
     Bot,
     CalendarClock,
+    CalendarRange,
     ChevronRight,
     History,
     ListTodo,
@@ -45,6 +46,7 @@ type Task = {
     priority: string;
     due_date: string | null;
     agent: { id: number; name: string } | null;
+    sprint: { id: number; name: string } | null;
 };
 
 type Project = { id: number; name: string; path: string };
@@ -316,6 +318,14 @@ function formatDate(value: string | null): string {
                             >
                                 <CalendarClock class="size-3" />
                                 {{ formatDate(task.due_date) }}
+                            </Badge>
+                            <Badge
+                                v-if="task.sprint"
+                                variant="outline"
+                                class="gap-1"
+                            >
+                                <CalendarRange class="size-3" />
+                                {{ task.sprint.name }}
                             </Badge>
                         </div>
                     </div>

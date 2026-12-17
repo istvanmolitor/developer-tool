@@ -2,6 +2,7 @@
 import { Link, usePage } from "@inertiajs/vue3";
 import {
     BookText,
+    CalendarRange,
     LayoutDashboard,
     ListTodo,
     MessageSquare,
@@ -36,6 +37,12 @@ const items = computed(() => [
         component: "Projects/Tasks",
         // The project-wide change log is reached from the tasks screen.
         also: ["Projects/TaskChanges"],
+    },
+    {
+        title: "Sprintek",
+        icon: CalendarRange,
+        href: projects.sprints.index(props.name).url,
+        component: "Projects/Sprints",
     },
     {
         title: "Dokumentumok",

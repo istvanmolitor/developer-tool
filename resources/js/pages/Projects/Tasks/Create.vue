@@ -6,6 +6,7 @@ import TaskForm from "./TaskForm.vue";
 
 type Option = { value: string; label: string };
 type AgentOption = { id: number; name: string };
+type SprintOption = { id: number; name: string };
 
 type Project = {
     id: number;
@@ -19,6 +20,7 @@ const props = defineProps<{
     priorities: Option[];
     types: Option[];
     agents: AgentOption[];
+    sprints: SprintOption[];
 }>();
 
 defineOptions({
@@ -31,6 +33,7 @@ const form = useForm({
     title: "",
     type: "development",
     agent_id: "",
+    sprint_id: "",
     description: "",
     status: "todo",
     auto_run: false,
@@ -42,6 +45,7 @@ function submit(): void {
     form.transform((data) => ({
         ...data,
         agent_id: data.agent_id === "" ? null : Number(data.agent_id),
+        sprint_id: data.sprint_id === "" ? null : Number(data.sprint_id),
     })).post(projects.tasks.store(props.project.name).url);
 }
 </script>
@@ -61,6 +65,7 @@ function submit(): void {
             :priorities="priorities"
             :types="types"
             :agents="agents"
+            :sprints="sprints"
             submit-label="Feladat létrehozása"
             :cancel-href="projects.tasks.index(project.name).url"
             @submit="submit"

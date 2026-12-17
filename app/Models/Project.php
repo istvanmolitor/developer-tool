@@ -151,6 +151,16 @@ class Project extends Model
     }
 
     /**
+     * Sprints (time-boxed iterations) defined for this project.
+     *
+     * @return HasMany<Sprint, $this>
+     */
+    public function sprints(): HasMany
+    {
+        return $this->hasMany(Sprint::class);
+    }
+
+    /**
      * Files stored for this project (uploaded, synced from the attachments
      * folder, or saved from a message).
      *

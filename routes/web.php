@@ -21,6 +21,7 @@ use App\Http\Controllers\ScheduledTaskController;
 use App\Http\Controllers\ScheduledTaskRunController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SprintController;
 use App\Http\Controllers\StackController;
 use App\Http\Controllers\TaskAttachmentController;
 use App\Http\Controllers\TaskChangeController;
@@ -211,6 +212,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // so `tasks/picker` isn't swallowed by the `tasks/{task}` show route.
     Route::get('projects/{project}/tasks/picker', [TaskController::class, 'picker'])
         ->name('projects.tasks.picker');
+    // Sprints (time-boxed iterations) within a project; a task may optionally
+    // belong to one. No show page — the index and the forms cover it.
+    Route::resource('projects.sprints', SprintController::class)
+        ->scoped()
+        ->except(['show']);
+
     Route::resource('projects.tasks', TaskController::class)->scoped();
     // Hand the task to its assigned agent as a prompt run on the task's project.
     Route::post('projects/{project}/tasks/{task}/run', [TaskController::class, 'run'])

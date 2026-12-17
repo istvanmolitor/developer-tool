@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property int $id
  * @property int $project_id
  * @property int|null $agent_id
+ * @property int|null $sprint_id
  * @property int|null $held_by_agent_id
  * @property int|null $created_by_user_id
  * @property int|null $created_by_agent_id
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property CarbonImmutable|null $updated_at
  * @property-read Project $project
  * @property-read Agent|null $agent
+ * @property-read Sprint|null $sprint
  * @property-read Agent|null $heldBy
  * @property-read User|null $createdByUser
  * @property-read Agent|null $createdByAgent
@@ -60,6 +62,7 @@ class Task extends Model implements Searchable
 
     protected $fillable = [
         'agent_id',
+        'sprint_id',
         'held_by_agent_id',
         'title',
         'type',
@@ -103,6 +106,16 @@ class Task extends Model implements Searchable
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class);
+    }
+
+    /**
+     * The sprint this task is assigned to, if any.
+     *
+     * @return BelongsTo<Sprint, $this>
+     */
+    public function sprint(): BelongsTo
+    {
+        return $this->belongsTo(Sprint::class);
     }
 
     /**

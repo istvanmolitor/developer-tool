@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { InertiaForm } from "@inertiajs/vue3";
+import { computed } from "vue";
 import AgentSelect from "@/components/AgentSelect.vue";
 import InputError from "@/components/InputError.vue";
 import { Button } from "@/components/ui/button";
@@ -17,11 +18,13 @@ import {
 
 type Option = { value: string; label: string };
 type AgentOption = { id: number; name: string; avatar_url?: string | null };
+type SprintOption = { id: number; name: string };
 
 type TaskFormFields = {
     title: string;
     type: string;
     agent_id: string;
+    sprint_id: string;
     description: string;
     status: string;
     auto_run: boolean;
@@ -35,6 +38,7 @@ const props = defineProps<{
     priorities: Option[];
     types: Option[];
     agents: AgentOption[];
+    sprints: SprintOption[];
     submitLabel: string;
     cancelHref: string;
 }>();
@@ -48,6 +52,14 @@ const UNASSIGNED = "none";
 function labelFor(options: Option[], value: string): string | undefined {
     return options.find((option) => option.value === value)?.label;
 }
+
+const sprintLabel = computed((): string => {
+    const sprint = props.sprints.find(
+        (option) => String(option.id) === props.form.sprint_id,
+    );
+
+    return sprint?.name ?? "Nincs sprinthez rendelve";
+});
 </script>
 
 <template>
@@ -107,6 +119,35 @@ function labelFor(options: Option[], value: string): string | undefined {
                 "
             />
             <InputError :message="form.errors.agent_id" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+            <Label for="sprint"
+                >Sprint
+                <span class="text-muted-foreground">(opcionális)</span>
+            </Label>
+            <Select
+                :model-value="form.sprint_id === '' ? UNASSIGNED : form.sprint_id"
+                @update:model-value="
+                    (value) =>
+                        (form.sprint_id = value === UNASSIGNED ? '' : String(value))
+                "
+            >
+                <SelectTrigger id="sprint" class="w-full sm:max-w-xs">
+                    <SelectValue>{{ sprintLabel }}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem :value="UNASSIGNED">Nincs sprinthez rendelve</SelectItem>
+                    <SelectItem
+                        v-for="sprint in sprints"
+                        :key="sprint.id"
+                        :value="String(sprint.id)"
+                    >
+                        {{ sprint.name }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+            <InputError :message="form.errors.sprint_id" />
         </div>
 
         <div class="grid gap-5 sm:grid-cols-3">

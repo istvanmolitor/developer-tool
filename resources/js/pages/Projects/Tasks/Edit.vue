@@ -6,6 +6,7 @@ import TaskForm from "./TaskForm.vue";
 
 type Option = { value: string; label: string };
 type AgentOption = { id: number; name: string };
+type SprintOption = { id: number; name: string };
 
 type Project = {
     id: number;
@@ -18,6 +19,7 @@ type Task = {
     title: string;
     type: string;
     agent_id: number | null;
+    sprint_id: number | null;
     description: string | null;
     status: string;
     auto_run: boolean;
@@ -32,6 +34,7 @@ const props = defineProps<{
     priorities: Option[];
     types: Option[];
     agents: AgentOption[];
+    sprints: SprintOption[];
 }>();
 
 defineOptions({
@@ -44,6 +47,8 @@ const form = useForm({
     title: props.task.title,
     type: props.task.type,
     agent_id: props.task.agent_id === null ? "" : String(props.task.agent_id),
+    sprint_id:
+        props.task.sprint_id === null ? "" : String(props.task.sprint_id),
     description: props.task.description ?? "",
     status: props.task.status,
     auto_run: props.task.auto_run,
@@ -55,6 +60,7 @@ function submit(): void {
     form.transform((data) => ({
         ...data,
         agent_id: data.agent_id === "" ? null : Number(data.agent_id),
+        sprint_id: data.sprint_id === "" ? null : Number(data.sprint_id),
     })).put(
         projects.tasks.update({
             project: props.project.name,
@@ -79,6 +85,7 @@ function submit(): void {
             :priorities="priorities"
             :types="types"
             :agents="agents"
+            :sprints="sprints"
             submit-label="Módosítások mentése"
             :cancel-href="projects.tasks.index(project.name).url"
             @submit="submit"

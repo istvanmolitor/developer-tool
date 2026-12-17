@@ -18,6 +18,7 @@ use App\Models\Task;
 use App\Models\TaskComment;
 use App\Models\TaskLink;
 use App\Repositories\Contracts\AgentRepository;
+use App\Repositories\Contracts\SprintRepository;
 use App\Repositories\Contracts\TaskRepository;
 use App\Services\Search\SearchCriteria;
 use App\Services\Search\SearchService;
@@ -35,6 +36,7 @@ class TaskController extends Controller
     public function __construct(
         private TaskService $tasks,
         private AgentRepository $agents,
+        private SprintRepository $sprints,
     ) {}
 
     /**
@@ -66,7 +68,7 @@ class TaskController extends Controller
         return Inertia::render('Projects/Tasks/Index', [
             'project' => $project,
             // Hydration builder for the search-result paginator.
-            'tasks' => $results->paginate(Task::query()->with('agent:id,name'), $request),
+            'tasks' => $results->paginate(Task::query()->with(['agent:id,name', 'sprint:id,name']), $request),
             'filters' => $filters,
             'search_degraded' => $results->degraded,
             'statuses' => $this->statusOptions(),
@@ -108,6 +110,7 @@ class TaskController extends Controller
             'priorities' => $this->priorityOptions(),
             'types' => $this->typeOptions(),
             'agents' => $this->agentOptions(),
+            'sprints' => $this->sprintOptions($project),
         ]);
     }
 
@@ -134,6 +137,7 @@ class TaskController extends Controller
             'task' => $task
                 ->load(
                     'agent:id,name,avatar_path,updated_at',
+                    'sprint:id,name,status',
                     'createdByUser:id,name,avatar_path,updated_at',
                     'createdByAgent:id,name,avatar_path,updated_at',
                 )
@@ -253,6 +257,7 @@ class TaskController extends Controller
             'priorities' => $this->priorityOptions(),
             'types' => $this->typeOptions(),
             'agents' => $this->agentOptions(),
+            'sprints' => $this->sprintOptions($project),
         ]);
     }
 
@@ -336,6 +341,22 @@ class TaskController extends Controller
 
         foreach ($this->agents->allOrderedByName(['id', 'name', 'avatar_path', 'updated_at']) as $agent) {
             $options[] = ['id' => $agent->id, 'name' => $agent->name, 'avatar_url' => $agent->avatar_url];
+        }
+
+        return $options;
+    }
+
+    /**
+     * The project's sprints for the task form's (optional) sprint select.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    private function sprintOptions(Project $project): array
+    {
+        $options = [];
+
+        foreach ($this->sprints->forProject($project) as $sprint) {
+            $options[] = ['id' => $sprint->id, 'name' => $sprint->name];
         }
 
         return $options;
