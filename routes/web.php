@@ -161,6 +161,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.sandbox.start');
     Route::post('projects/{project}/sandbox/stop', [ProjectController::class, 'stopSandbox'])
         ->name('projects.sandbox.stop');
+    // Start / stop the project's runnable application (queued; the DevOps agent's
+    // run.sh drives the real docker work on the queue tier).
+    Route::post('projects/{project}/app/start', [ProjectController::class, 'runApp'])
+        ->name('projects.app.start');
+    Route::post('projects/{project}/app/stop', [ProjectController::class, 'stopApp'])
+        ->name('projects.app.stop');
     Route::get('projects/{project}/prompts', [ProjectController::class, 'prompts'])->name('projects.prompts');
     Route::post('projects/{project}/runs', [PromptRunController::class, 'store'])->name('projects.runs.store');
     // Every context (claude conversation): filterable, sortable, paginated. The

@@ -283,6 +283,20 @@ class ProjectService
             }
 
             $this->stacks->write($project);
+
+            // A freshly generated (`new`) project is made runnable with Docker
+            // right away: port allocated, run convention written, DevOps task
+            // opened. An `existing` project is left untouched — it is only being
+            // registered, not generated. A failure here must not 500 the request
+            // that created the project; it can be backfilled with
+            // `projects:provision-run`.
+            if ($mode === 'new') {
+                try {
+                    app(ProjectRunEnvironmentProvisioner::class)->provision($project);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
         }
 
         return $project;

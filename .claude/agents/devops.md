@@ -31,8 +31,19 @@ célkörnyezetnél az adott platform eszközeit és folyamatát kövesd.
    - Local build/dev: `npm run build`, `npm run dev` / `composer run dev`, Docker fel/le.
    - Deploy: a `deploying-to-cloud` skill szerint (app/env/DB/queue/domain/secret kezelés).
    - Környezeti változók: `.env.example`-t frissítsd új kulcsnál; **értéket soha ne commitolj**.
-3. **Ellenőrzés.** A build/telepítés tényleg lefutott-e; a migrációk, queue, ütemezés
-   a megfelelő környezetben vannak-e.
+   - **Adatbázis-feltöltés (seed).** Ha a projektnek van adatbázisa, a futtatókörnyezet a
+     migráció után **futtassa le a seedert is** (`php artisan db:seed --force`), hogy a
+     frissen indított app **ne üres adatbázissal** jöjjön fel — az üres app hibás eredmény.
+     A bevett minta: a konténer indító lépése `migrate --force` **majd** `db:seed --force`
+     (a seederek idempotensek, lásd a developer konvencióit). Vigyázz, hogy ismételt indítás
+     ne írja felül az app-felületen szerkesztett tartalmat: ha a seeder nem biztonságosan
+     idempotens erre, a seedet friss DB-hez kösd (pl. feltételes első indításkor), ne minden
+     restartnál. Ha nincs seeder, de kellene, **ne találj ki adatot** — add vissza a
+     feladatot a `developer`-nek, hogy írjon egyet.
+3. **Ellenőrzés.** A build/telepítés tényleg lefutott-e; a migrációk **és a seed** lefutottak-e,
+   a queue, ütemezés a megfelelő környezetben van-e. **Futtasd le ténylegesen** az indító
+   parancsot (pl. `./run.sh up`), és ellenőrizd, hogy az app elérhető és **tartalommal** jön
+   fel — ne add át „kész"-ként ellenőrzés nélkül.
 
 ## Szabályok
 

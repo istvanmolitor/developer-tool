@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProjectAppRunStatus;
 use App\Enums\ProjectContainerStatus;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
+use App\Jobs\StartProjectApp;
 use App\Jobs\StartProjectSandbox;
+use App\Jobs\StopProjectApp;
 use App\Jobs\StopProjectSandbox;
 use App\Jobs\StopSandboxContainer;
 use App\Models\Project;
@@ -13,6 +16,7 @@ use App\Repositories\Contracts\AgentContextRepository;
 use App\Repositories\Contracts\AgentRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Repositories\Contracts\StackRepository;
+use App\Services\ProjectAppRunner;
 use App\Services\ProjectService;
 use App\Services\ProjectStackWriter;
 use App\Services\Sandbox\ProjectSandbox;
@@ -86,13 +90,71 @@ class ProjectController extends Controller
             ? 'docker exec -it '.$claudeContainer.' bash'
             : 'docker compose exec -u sail '.$claudeContainer.' bash';
 
+        // The project's runnable-app state: whether the feature is on, whether the
+        // DevOps agent has produced the run script yet, the allocated port and the
+        // URL it is reachable at. Drives the "Run / Stop" controls on the page.
+        $runEnabled = (bool) config('developer-tool.run.enabled');
+        $runnable = app(ProjectAppRunner::class)->isRunnable($project);
+
         return Inertia::render('Projects/Show', [
             'project' => $project,
             'last_run_at' => $project->promptRuns()->max('prompt_runs.created_at'),
             'sandbox_enabled' => $sandboxEnabled,
             'claude_container' => $claudeContainer,
             'claude_container_command' => $enterCommand,
+            'run_enabled' => $runEnabled,
+            'app_runnable' => $runnable,
+            'app_url' => $project->app_port !== null ? 'http://localhost:'.$project->app_port : null,
         ]);
+    }
+
+    /**
+     * Start the project's application. The docker work runs on the queue (the
+     * only tier with docker access); here the status is set to "starting" for
+     * immediate feedback and {@see StartProjectApp} reconciles it to the real
+     * state. Requires the feature on and the DevOps agent's run script present.
+     */
+    public function runApp(Project $project): RedirectResponse
+    {
+        if (! config('developer-tool.run.enabled')) {
+            $this->toast('A projekt futtatása nincs bekapcsolva.', 'error');
+
+            return back();
+        }
+
+        if (! app(ProjectAppRunner::class)->isRunnable($project)) {
+            $this->toast('Még nincs futtatókörnyezet (run.sh). A DevOps feladat készíti el.', 'error');
+
+            return back();
+        }
+
+        $project->forceFill(['app_run_status' => ProjectAppRunStatus::Starting])->save();
+
+        StartProjectApp::dispatch($project);
+
+        $this->toast('Az alkalmazás indítása elindult.');
+
+        return back();
+    }
+
+    /**
+     * Stop the project's application (queued, like {@see runApp()}).
+     */
+    public function stopApp(Project $project): RedirectResponse
+    {
+        if (! config('developer-tool.run.enabled')) {
+            $this->toast('A projekt futtatása nincs bekapcsolva.', 'error');
+
+            return back();
+        }
+
+        $project->forceFill(['app_run_status' => ProjectAppRunStatus::Stopping])->save();
+
+        StopProjectApp::dispatch($project);
+
+        $this->toast('Az alkalmazás leállítása elindult.');
+
+        return back();
     }
 
     /**

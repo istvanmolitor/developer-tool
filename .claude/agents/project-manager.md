@@ -69,6 +69,13 @@ A nevekhez és a projekt nevéhez használd a `list-agents` és a `list-projects
    quality; és így tovább. Ha több lépés kell, több feladatot hozol létre, a függőségeket a
    leírásban és a sorrendben jelezve.
 
+   **Ha a projektnek adatbázisa van/lesz, a feladat ne álljon meg a sémánál.** Egy üresen
+   induló app hibás eredmény: a leírásban (és szükség esetén külön feladatban) térj ki arra,
+   hogy a **developer seedert is írjon** (valós törzs- és kezdő adattal — modernizációnál a
+   `docs/legacy/seed-data.md`-ból, egyébként a specifikációból), és hogy a **devops a
+   futtatókörnyezetben futtassa is le** (`db:seed` a migráció után). Modernizációnál a lánc
+   elején a **legacy-analyst** dokumentálja a seed-adatot — erre építs.
+
 3. **Hozd létre a feladatot** (`create-task`): tömör cím, konkrét leírás (mit, mely
    fájlokban/részen, milyen elvárt eredménnyel), a helyes `type` és `priority`, és
    **rendeld a megfelelő agenthez** (`agent`). Ha az igényhez fájlok tartoznak (pl. egy

@@ -11,6 +11,7 @@ use App\Repositories\Contracts\AgentRepository;
 use App\Repositories\Contracts\ProjectRepository;
 use App\Services\ProjectDatabaseProvisioner;
 use App\Services\ProjectLegacyNoteWriter;
+use App\Services\ProjectRunEnvironmentProvisioner;
 use App\Services\ProjectService;
 use App\Services\ProjectStackWriter;
 use App\Services\Sandbox\ProjectSandbox;
@@ -75,6 +76,19 @@ class ProvisionProject implements ShouldQueue
         // in CLAUDE.md so every agent run knows not to edit (or 1:1-port) it.
         if ($this->project->legacy_git_url) {
             app(ProjectLegacyNoteWriter::class)->write($this->project);
+        }
+
+        // Make the generated project runnable with Docker: allocate its host
+        // port, write the run convention, and open the DevOps task that builds
+        // the run environment. Scoped to generated projects (modernize/new) — a
+        // plain `git` clone is left as it came. A failure must not fail
+        // provisioning; it can be backfilled with `projects:provision-run`.
+        if (! $this->project->git_url) {
+            try {
+                app(ProjectRunEnvironmentProvisioner::class)->provision($this->project);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         // With the sandbox on, generate the project's container (compose +

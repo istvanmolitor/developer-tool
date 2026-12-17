@@ -50,6 +50,15 @@ rögzített stackben, tiszta lappal készül.
    - **Felhasználói folyamatok** — a fő use-case-ek lépésről lépésre.
    - **Adatmodell** — entitások, mezők, kapcsolatok, fontos megszorítások (üzleti
      jelentéssel, nem a régi tábla-DDL-lel).
+   - **Seed- / törzsadat → `docs/legacy/seed-data.md`.** Ne csak a sémát írd le: a régi
+     rendszerből emeld ki a **tényleges tartalmat**, amiből az új rendszer seedere dolgozni
+     fog, hogy az új app ne üresen induljon. Ide tartozik a **kötött törzsadat** (enumok,
+     kategóriák, státuszok, szerepkörök, oldalszövegek, menük, beállítások) és a **kezdő
+     tartalom** (pl. portfólió/bemutatkozó szövegek, demó rekordok). Konkrétan, rekordszinten
+     dokumentáld (érték + jelentés), ne „van kategória tábla" szinten. **Valós ügyféladatot
+     és titkot NE** másolj ki (jelszavak, tokenek, személyes/érzékeny adat) — a törzsadat és a
+     nyilvános tartalom mehet, a privát adat redaktálva vagy kihagyva. Ez a fájl lesz a
+     developer seederének a forrása.
    - **Üzleti szabályok** — validációk, számítások, jogosultságok, állapotgépek.
    - **Integrációk és háttérfolyamatok** — külső szolgáltatások, ütemezett jobok, levelek.
    - **Nyitott kérdések / kockázatok** — amit tisztázni kell az újraíráshoz.

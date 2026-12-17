@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProjectAppRunStatus;
 use App\Enums\ProjectContainerStatus;
 use App\Enums\ProjectProvisionStatus;
 use App\Jobs\ProvisionProject;
@@ -25,6 +26,9 @@ use Illuminate\Support\Carbon;
  * @property ProjectProvisionStatus $provision_status
  * @property ProjectContainerStatus $container_status
  * @property Carbon|null $container_status_checked_at
+ * @property int|null $app_port
+ * @property ProjectAppRunStatus $app_run_status
+ * @property Carbon|null $app_run_status_checked_at
  */
 class Project extends Model
 {
@@ -54,6 +58,10 @@ class Project extends Model
             'provision_status' => ProjectProvisionStatus::class,
             'container_status' => ProjectContainerStatus::class,
             'container_status_checked_at' => 'datetime',
+            // app_port / app_run_status are platform-set (allocator + run jobs),
+            // never through a create/update form, so they stay out of $fillable.
+            'app_run_status' => ProjectAppRunStatus::class,
+            'app_run_status_checked_at' => 'datetime',
         ];
     }
 

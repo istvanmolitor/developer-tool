@@ -90,11 +90,20 @@ class ClaudePromptRunner
             return $this->fail($run, 'A futtatáshoz tartozó projekt már nem létezik.');
         }
 
-        // In the sandbox, a run executes inside the project's sidecar. If it is
-        // not up, bring it up automatically for this run so the chat just works
-        // (this intentionally overrides the manual-only default of plan.md II./7.3,
-        // by request — the Start/Stop buttons remain for explicit control).
-        if (config('developer-tool.sandbox.enabled') && ! $project->container_status->isRunning()) {
+        // In the sandbox, a run executes inside the project's sidecar, so it must
+        // be up before we exec into it (this intentionally overrides the
+        // manual-only default of plan.md II./7.3, by request — the Start/Stop
+        // buttons remain for explicit control).
+        //
+        // We call up() unconditionally rather than gating on the stored
+        // container_status: `docker compose up -d` is idempotent (a no-op when the
+        // sidecar is already running) and cheap, and — crucially — the stored
+        // status can be stale. A sidecar that was SIGKILLed out of band (e.g. OOM
+        // when the project's own app container was built) leaves container_status
+        // at "running"; a stale "running" would otherwise skip the start and send
+        // the run straight into `docker compose exec` against a dead service,
+        // failing with `service "claude" is not running`. up() reconciles that.
+        if (config('developer-tool.sandbox.enabled')) {
             $sandbox = app(ProjectSandbox::class);
             $up = $sandbox->up($project);
 

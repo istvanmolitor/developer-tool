@@ -182,6 +182,48 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Project App Run Environment
+    |--------------------------------------------------------------------------
+    |
+    | Makes every generated project runnable with Docker. The platform owns the
+    | deterministic pieces: it allocates a conflict-free host "app_port" per
+    | project (from port_range), writes the run CONVENTION into the project's
+    | CLAUDE.md, and (on generation) opens a DevOps task to build the actual run
+    | environment. The DevOps agent authors the Dockerfile/compose/run.sh for the
+    | project's real stack — the platform never guesses a stack.
+    |
+    | The contract the convention pins (so the UI "Run" button works for ANY
+    | stack): the project ships an executable ./run.sh at its root supporting
+    | `up` / `down` / `status`; the app is published on the host port given in the
+    | APP_PORT env; and any bind-mount SOURCE uses ${DT_PROJECT_PATH:-.} so the
+    | same run.sh works whether a developer runs it from the host (.) or the
+    | platform runs it from the queue worker (which passes the host-view path).
+    |
+    | shared_network is the control-plane's docker network; the DevOps agent may
+    | join it (external) to reach the shared `mysql` with the project's proj_*
+    | credentials already in .env, or stand up its own database — its choice.
+    |
+    */
+
+    'run' => [
+        'enabled' => (bool) env('DEVELOPER_TOOL_RUN_ENABLED', true),
+        // Inclusive [min, max] host-port range the allocator draws from.
+        'port_range' => [
+            (int) env('DEVELOPER_TOOL_RUN_PORT_MIN', 8100),
+            (int) env('DEVELOPER_TOOL_RUN_PORT_MAX', 8999),
+        ],
+        // The control-plane docker network a project's app can join (external) to
+        // reach the shared `mysql`. Must match compose.yaml's `sail` network name:
+        // `<compose-project>_sail`.
+        'shared_network' => env('DEVELOPER_TOOL_RUN_SHARED_NETWORK', 'developer-tool_sail'),
+        // The agent the "build a run environment" task is assigned to.
+        'agent' => env('DEVELOPER_TOOL_RUN_AGENT', 'devops'),
+        // The run entrypoint the platform invokes in the project directory.
+        'script' => env('DEVELOPER_TOOL_RUN_SCRIPT', 'run.sh'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Stale Run Threshold
     |--------------------------------------------------------------------------
     |

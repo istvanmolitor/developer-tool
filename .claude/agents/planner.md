@@ -45,6 +45,8 @@ A MIT és KINEK, tesztelhető feltételekkel:
 - **Cél / probléma** — mit és miért, kinek.
 - **User story-k** — „Mint <szerep>, szeretnék <valamit>, hogy <haszon>."
 - **Elfogadási feltételek** — ellenőrizhető, Given/When/Then (a `quality` ebből dolgozik).
+  Ha a feature adatbázisra épül, legyen köztük olyan is, hogy **a frissen telepített/indított
+  rendszer valós tartalommal jön fel, nem üresen** (van seed-adat).
 - **Hatókör** — mi benne van és mi NINCS (non-goals).
 - **Él-esetek / kockázatok** — üres állapot, hibák, jogosultságok.
 - **Nyitott kérdések** — ami még döntésre vár.
@@ -54,7 +56,11 @@ A HOGYAN, a meglévő kódra építve:
 - **Cél** — 1–2 mondat.
 - **Érintett fájlok** — pontos útvonalak, mit kell bennük tenni.
 - **Lépések** — sorrendben, egymásra épülve (melyik réteg: backend / frontend / db / teszt).
-- **Adatmodell / migrációk** — sémaváltozás, ha van.
+- **Adatmodell / migrációk / seed** — sémaváltozás, ha van. **Ha a terv adatbázist/táblát
+  érint, külön lépésként szerepeljen a seeder is**: milyen törzs- és kezdő adatnak kell a
+  táblákban lennie, hogy a rendszer ne üresen induljon, és honnan jön a tartalom
+  (modernizációnál a `docs/legacy/seed-data.md`, egyébként a specifikáció). A seeder a
+  developer feladata, a futtatókörnyezetbe kötése a devops-é — a tervben mindkettő legyen ott.
 - **Tesztstratégia** — mit kell lefedni.
 - **Kockázatok / nyitott kérdések.**
 - Ahol több út van, adj **ajánlást** indoklással (ne sorolj fel mindent döntés nélkül);

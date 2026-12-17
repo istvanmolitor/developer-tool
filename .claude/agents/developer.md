@@ -41,6 +41,17 @@ diagnózishoz. Más stacknél az adott ökoszisztéma bevett konvencióit és es
    - **Adatréteg:** visszafordítható migrációk (`down` / értelmes rollback); helyes
      oszloptípusok, nullability, idegen kulcsok és indexek a gyakran szűrt/joinolt oszlopokra;
      pontos ORM-kapcsolatok és castok.
+   - **Seeder — ha adatbázis van, legyen benne record is.** Ha a feladat táblát hoz létre
+     vagy bővít, a migráció **mellé mindig írj seedert** — egy üres adatbázison induló
+     rendszer hibás eredmény. A seeder legyen **idempotens** (`updateOrCreate` /
+     `firstOrCreate`, ne egyszeri `insert`, ami újrafuttatásnál elszáll vagy duplikál), és
+     **valós, tartalommal teli** adatot töltsön, ne kitalált kitöltő szöveget: a tartalom
+     forrása modernizációnál a `docs/legacy/` (keresd a `search-documents`-szel), egyébként a
+     specifikáció / `docs/specs`. Kötött törzsadatot (enumok, kategóriák, oldalszövegek,
+     kezdő tartalom) mindig seedelj; a seedert **kösd be a `DatabaseSeeder`-be**, hogy a
+     `db:seed` lefuttassa. Az admin-felületen szerkeszthető tartalomnál az idempotencia
+     `updateOrCreate`-tel olyan legyen, hogy friss DB-t feltölt, de ne írjon felül kézi adatot
+     feleslegesen.
    - **Frontend:** a projekt keretrendszerének idiómái (Inertia/Vue esetén `<Link>`, `<Form>`,
      `useForm`, `router`); backend végpontok hívása **típusos route-megoldással** (Wayfinder),
      nem kézzel írt URL-lel; reszponzív, a meglévő stílusrendszerhez illő megjelenés, sötét

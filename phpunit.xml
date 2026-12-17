@@ -26,6 +26,7 @@
         <!-- The sandbox defaults on in the app, but the suite exercises the direct
              run path (no docker in CI); sandbox-specific tests opt in explicitly. -->
         <env name="DEVELOPER_TOOL_SANDBOX_ENABLED" value="false" force="true"/>
+        <env name="DEVELOPER_TOOL_RUN_ENABLED" value="false" force="true"/>
         <env name="DB_DATABASE" value="testing" force="true"/>
         <env name="DB_URL" value="" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
