@@ -10,6 +10,7 @@ use App\Mcp\Servers\TaskServer;
 use App\Models\AgentContext;
 use App\Models\Project;
 use App\Models\PromptRun;
+use App\Models\Sprint;
 use App\Models\Task;
 use App\Models\User;
 use App\Repositories\Contracts\SettingRepository;
@@ -121,6 +122,41 @@ class TaskService
         $this->processQueue();
 
         return $task;
+    }
+
+    /**
+     * Put a single task in a sprint, or clear it with null. A plain membership
+     * change: sprint_id is not a tracked field and does not affect the run queue,
+     * so this neither logs a change nor triggers queue processing.
+     */
+    public function setSprint(Task $task, ?int $sprintId): Task
+    {
+        return $this->tasks->update($task, ['sprint_id' => $sprintId]);
+    }
+
+    /**
+     * Assign many of a project's tasks to a sprint at once. Scoped to the project
+     * so a stray id can't touch another project's task. Returns how many rows
+     * changed. A membership-only mass update — no change log, no queue work.
+     *
+     * @param  array<int, int>  $taskIds
+     */
+    public function assignTasksToSprint(Project $project, Sprint $sprint, array $taskIds): int
+    {
+        if ($taskIds === []) {
+            return 0;
+        }
+
+        return $project->tasks()->whereIn('id', $taskIds)->update(['sprint_id' => $sprint->id]);
+    }
+
+    /**
+     * Remove every task from the sprint (clear their sprint_id). The tasks keep
+     * existing. Returns how many were removed.
+     */
+    public function clearSprint(Sprint $sprint): int
+    {
+        return $sprint->tasks()->update(['sprint_id' => null]);
     }
 
     /**

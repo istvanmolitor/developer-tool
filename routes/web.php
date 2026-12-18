@@ -22,6 +22,7 @@ use App\Http\Controllers\ScheduledTaskRunController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SprintController;
+use App\Http\Controllers\SprintTaskController;
 use App\Http\Controllers\StackController;
 use App\Http\Controllers\TaskAttachmentController;
 use App\Http\Controllers\TaskChangeController;
@@ -217,6 +218,31 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('projects.sprints', SprintController::class)
         ->scoped()
         ->except(['show']);
+    // The sprint detail area: four analytic views of one sprint (tasks,
+    // timeline, economics, agents). The resource's `show` is replaced by these.
+    Route::get('projects/{project}/sprints/{sprint}', [SprintController::class, 'show'])
+        ->scopeBindings()
+        ->name('projects.sprints.show');
+    Route::get('projects/{project}/sprints/{sprint}/timeline', [SprintController::class, 'timeline'])
+        ->scopeBindings()
+        ->name('projects.sprints.timeline');
+    Route::get('projects/{project}/sprints/{sprint}/economics', [SprintController::class, 'economics'])
+        ->scopeBindings()
+        ->name('projects.sprints.economics');
+    Route::get('projects/{project}/sprints/{sprint}/agents', [SprintController::class, 'agents'])
+        ->scopeBindings()
+        ->name('projects.sprints.agents');
+    // Dedicated full screen for assigning the project's tasks to a sprint: every
+    // task (not just the period), searchable/paginated, per-row toggle + bulk.
+    Route::get('projects/{project}/sprints/{sprint}/assign', [SprintTaskController::class, 'index'])
+        ->scopeBindings()
+        ->name('projects.sprints.assign');
+    Route::patch('projects/{project}/sprints/{sprint}/assign', [SprintTaskController::class, 'update'])
+        ->scopeBindings()
+        ->name('projects.sprints.assign.update');
+    Route::post('projects/{project}/sprints/{sprint}/assign/bulk', [SprintTaskController::class, 'bulk'])
+        ->scopeBindings()
+        ->name('projects.sprints.assign.bulk');
 
     Route::resource('projects.tasks', TaskController::class)->scoped();
     // Hand the task to its assigned agent as a prompt run on the task's project.

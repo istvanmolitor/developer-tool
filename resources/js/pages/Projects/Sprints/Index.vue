@@ -140,7 +140,7 @@ async function destroy(sprint: Sprint): Promise<void> {
                             />
                             <Link
                                 :href="
-                                    projects.sprints.edit({
+                                    projects.sprints.show({
                                         project: project.name,
                                         sprint: sprint.id,
                                     }).url

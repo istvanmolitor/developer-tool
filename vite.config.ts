@@ -34,6 +34,12 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    build: {
+        // ApexCharts (loaded only on the sprint analytics pages) is a legitimately
+        // large vendor lib living in its own on-demand chunk; lift the warning
+        // threshold so that expected chunk doesn't trip the 500 kB default.
+        chunkSizeWarningLimit: 700,
+    },
     server: {
         watch: {
             ignored: [

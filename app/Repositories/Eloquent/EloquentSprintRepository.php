@@ -3,11 +3,14 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\Project;
+use App\Models\PromptRun;
 use App\Models\Sprint;
 use App\Models\Task;
+use App\Models\TaskChange;
 use App\Repositories\Contracts\SprintRepository;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * @extends EloquentRepository<Sprint>
@@ -36,34 +39,92 @@ class EloquentSprintRepository extends EloquentRepository implements SprintRepos
             ->get();
     }
 
-    public function candidateTasks(Sprint $sprint): Collection
+    public function tasksPaginated(Sprint $sprint, string $sortColumn, string $sortDirection, int $perPage): LengthAwarePaginator
     {
-        return Task::query()
-            ->where('project_id', $sprint->project_id)
-            ->where(function (Builder $query) use ($sprint): void {
-                // Already in this sprint — always a candidate, so it shows checked.
-                $query->where('sprint_id', $sprint->id);
+        $direction = $sortDirection === 'asc' ? 'asc' : 'desc';
 
-                // Undated tasks aren't time-boxed, so they're always selectable.
-                $query->orWhereNull('due_date');
+        return $sprint->tasks()
+            ->with('agent:id,name,avatar_path,updated_at')
+            ->select('tasks.*')
+            // Summed cost and run count of the task's prompt runs, as sortable
+            // columns, through the task's agent contexts.
+            ->selectSub($this->taskCostSub(), 'cost_usd')
+            ->selectSub($this->taskRunCountSub(), 'run_count')
+            // Logical (not alphabetical) order for the status/priority sorts.
+            ->selectRaw("(CASE tasks.status WHEN 'in_progress' THEN 0 WHEN 'todo' THEN 1 WHEN 'draft' THEN 2 WHEN 'done' THEN 3 WHEN 'closed' THEN 4 ELSE 5 END) as status_rank")
+            ->selectRaw("(CASE tasks.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END) as priority_rank")
+            ->orderBy($sortColumn, $direction)
+            // Stable tiebreak so equal values keep a fixed order across pages.
+            ->when($sortColumn !== 'id', fn (Builder $query): Builder => $query->orderBy('tasks.id', 'desc'))
+            ->paginate($perPage)
+            ->withQueryString();
+    }
 
-                // Plus the project's tasks whose due date falls in the period.
-                if ($sprint->start_date !== null || $sprint->end_date !== null) {
-                    $query->orWhere(function (Builder $period) use ($sprint): void {
-                        $period->whereNotNull('due_date');
+    public function tasksForStats(Sprint $sprint): Collection
+    {
+        return $sprint->tasks()
+            ->get(['id', 'title', 'status', 'agent_id', 'created_at', 'updated_at']);
+    }
 
-                        if ($sprint->start_date !== null) {
-                            $period->whereDate('due_date', '>=', $sprint->start_date);
-                        }
+    public function runsForTimeline(Sprint $sprint): Collection
+    {
+        return PromptRun::query()
+            ->join('agent_contexts', 'agent_contexts.id', '=', 'prompt_runs.agent_context_id')
+            ->join('tasks', 'tasks.id', '=', 'agent_contexts.task_id')
+            ->where('tasks.sprint_id', $sprint->id)
+            ->orderBy('prompt_runs.created_at')
+            ->orderBy('prompt_runs.id')
+            ->get([
+                'prompt_runs.id',
+                'prompt_runs.status',
+                'prompt_runs.cost_usd',
+                'prompt_runs.started_at',
+                'prompt_runs.finished_at',
+                'prompt_runs.created_at',
+                'agent_contexts.agent_id',
+                'agent_contexts.task_id',
+            ]);
+    }
 
-                        if ($sprint->end_date !== null) {
-                            $period->whereDate('due_date', '<=', $sprint->end_date);
-                        }
-                    });
-                }
-            })
-            ->orderBy('due_date')
-            ->orderBy('id')
-            ->get(['id', 'title', 'status', 'due_date', 'sprint_id']);
+    public function statusChanges(Sprint $sprint): Collection
+    {
+        return TaskChange::query()
+            ->join('tasks', 'tasks.id', '=', 'task_changes.task_id')
+            ->where('tasks.sprint_id', $sprint->id)
+            ->orderBy('task_changes.created_at')
+            ->orderBy('task_changes.id')
+            ->get([
+                'task_changes.id',
+                'task_changes.task_id',
+                'task_changes.created_at',
+                'task_changes.changes',
+            ]);
+    }
+
+    /**
+     * Correlated subquery: the summed USD cost of the prompt runs that worked on
+     * the outer `tasks.id`, through its agent contexts.
+     *
+     * @return Builder<PromptRun>
+     */
+    private function taskCostSub(): Builder
+    {
+        return PromptRun::query()
+            ->selectRaw('COALESCE(SUM(prompt_runs.cost_usd), 0)')
+            ->join('agent_contexts', 'agent_contexts.id', '=', 'prompt_runs.agent_context_id')
+            ->whereColumn('agent_contexts.task_id', 'tasks.id');
+    }
+
+    /**
+     * Correlated subquery: how many prompt runs worked on the outer `tasks.id`.
+     *
+     * @return Builder<PromptRun>
+     */
+    private function taskRunCountSub(): Builder
+    {
+        return PromptRun::query()
+            ->selectRaw('COUNT(*)')
+            ->join('agent_contexts', 'agent_contexts.id', '=', 'prompt_runs.agent_context_id')
+            ->whereColumn('agent_contexts.task_id', 'tasks.id');
     }
 }
