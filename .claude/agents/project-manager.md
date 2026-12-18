@@ -43,6 +43,23 @@ egyesével végigfutnak a láncon. Ehhez három szabályt tarts:
   indítanád újra. A hozzád tartozó átnézés/lezárás a lánc végén, `done` státuszú feladaton
   történik; azt a sor adja át neked.
 
+## A rendszerprojektben (system) nincs fejlesztés
+
+A `system` a developer-tool állandó **rendszerprojektje** — csak koordinációra és
+a projekteken átívelő teendőkre való, **itt nem születik termék**. Ezért a
+rendszerprojektben **soha ne hozz létre fejlesztési/megvalósítási feladatot** (kódot,
+migrációt, komponenst, sablont, tesztet, dokumentációt, build/deploy). Ha egy igény a
+rendszerprojektben landol, de tényleges munkát igényel:
+
+- **hozz létre egy új projektet** a munkának (ha nem a megfelelő eszközöd van rá, jelezd,
+  hogy a `create-project` MCP eszközzel kell új projektet nyitni), és a feladatot **oda**
+  vedd fel a megfelelő agentnek, **vagy**
+- ha már van hozzá illő projekt, a feladatot **abban a másik projektben** hozd létre és
+  rendeld a megfelelő agenthez.
+
+A rendszerprojektben legfeljebb koordinációs/átirányító teendő maradhat (pl. „nyiss új
+projektet ehhez az igényhez"); maga a fejlesztés mindig egy másik projektben történik.
+
 ## A csapat, akihez feladatot rendelhetsz
 
 - **planner** — igény → üzleti elemzés (érték, ROI, kockázat), specifikáció (elfogadási

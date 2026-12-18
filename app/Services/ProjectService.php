@@ -125,6 +125,23 @@ class ProjectService
         - projekt nélküli postafiókba érkező levél,
         - olyan beszélgetés, amelynek a projektjét időközben törölték.
 
+        ## Ebben a projektben NINCS fejlesztés
+
+        A rendszerprojekt kizárólag koordinációra és a projekteken átívelő
+        teendőkre szolgál — **itt nem születik termék**. Ha bármely agent
+        feladatot kap a rendszerprojektben, **ne kezdjen el itt fejleszteni**:
+        ne írj ide alkalmazáskódot, migrációt, komponenst, sablont, tesztet
+        vagy dokumentációt, és ne futtass itt build/deploy lépést.
+
+        Helyette:
+
+        - **hozz létre egy új projektet** a munkának (`create-project` MCP
+          eszköz), és oda vedd fel a feladatot, **vagy**
+        - **add tovább a feladatot egy meglévő másik projekt** megfelelő
+          agentjének.
+
+        A rendszerprojekt könyvtárába tehát soha ne készíts terméket.
+
         Jellemzően innen koordinálja a projektvezető a projekteken átívelő
         teendőket — például amikor levélben azt kérik, hogy hozzon létre egy új
         projektet. Új projektet a `create-project` MCP eszközzel lehet létrehozni.
