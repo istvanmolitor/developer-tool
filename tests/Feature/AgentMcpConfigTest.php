@@ -86,7 +86,7 @@ test('an agent with no tools list at all gets every opt-in server', function () 
     $agent = Agent::factory()->create(['tools' => null]);
 
     expect(array_keys((new AgentMcpConfig($agent, runFor($agent)))->servers()))
-        ->toBe(['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'questionnaires', 'projects']);
+        ->toBe(['tasks', 'schedules', 'agents', 'messages', 'docs', 'attachments', 'questionnaires', 'projects', 'stacks']);
 });
 
 test('an agent allowed questionnaire tools gets the questionnaires server bound to the run', function () {

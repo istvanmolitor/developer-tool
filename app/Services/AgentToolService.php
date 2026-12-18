@@ -10,6 +10,7 @@ use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\ProjectServer;
 use App\Mcp\Servers\QuestionnaireServer;
 use App\Mcp\Servers\ScheduledTaskServer;
+use App\Mcp\Servers\StackServer;
 use App\Mcp\Servers\TaskServer;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Tool;
@@ -145,6 +146,11 @@ class AgentToolService
             'label' => 'Projektek',
             'description' => 'Projektek regisztrálása és listázása.',
             'server' => ProjectServer::class,
+        ],
+        'stacks' => [
+            'label' => 'Technológiai stackek',
+            'description' => 'Technológiai stackek (preset-ek) kezelése és projekthez rendelése.',
+            'server' => StackServer::class,
         ],
     ];
 

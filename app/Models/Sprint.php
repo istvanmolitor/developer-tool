@@ -45,8 +45,9 @@ class Sprint extends Model
     {
         return [
             'status' => SprintStatus::class,
-            'start_date' => 'date',
-            'end_date' => 'date',
+            // Serialize as plain Y-m-d so <input type="date"> can bind the value.
+            'start_date' => 'date:Y-m-d',
+            'end_date' => 'date:Y-m-d',
         ];
     }
 

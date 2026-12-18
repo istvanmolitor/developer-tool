@@ -4,6 +4,7 @@ namespace App\Repositories\Contracts;
 
 use App\Models\Project;
 use App\Models\Sprint;
+use App\Models\Task;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -27,4 +28,16 @@ interface SprintRepository extends Repository
      * @return Collection<int, Sprint>
      */
     public function forProjectWithTaskCounts(Project $project): Collection;
+
+    /**
+     * The tasks that may be put into this sprint: every task already assigned to
+     * it, every undated task (not time-boxed, so always selectable), plus the
+     * project's tasks whose due date falls within the sprint's period
+     * (start_date–end_date, either bound optional). Dated tasks outside the
+     * period are excluded. Ordered by due date then id; only
+     * id/title/status/due_date/sprint_id are hydrated.
+     *
+     * @return Collection<int, Task>
+     */
+    public function candidateTasks(Sprint $sprint): Collection;
 }

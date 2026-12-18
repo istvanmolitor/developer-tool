@@ -9,6 +9,7 @@ use App\Mcp\Servers\MessageServer;
 use App\Mcp\Servers\ProjectServer;
 use App\Mcp\Servers\QuestionnaireServer;
 use App\Mcp\Servers\ScheduledTaskServer;
+use App\Mcp\Servers\StackServer;
 use App\Mcp\Servers\TaskServer;
 use Laravel\Mcp\Facades\Mcp;
 
@@ -49,6 +50,14 @@ Mcp::local('messages', MessageServer::class);
 // cannot register further projects.
 Mcp::local('projects', ProjectServer::class);
 
+// Local (stdio) MCP server for managing the reusable technology-stack presets
+// and assigning them to projects. Start with:
+//   php artisan mcp:start stacks
+// Registered for Claude Code in .mcp.json; given to a prompt run only when the
+// agent's tools opt into it (an `mcp__stacks__*` entry) — the project-manager
+// and the planner.
+Mcp::local('stacks', StackServer::class);
+
 // Local (stdio) MCP server for loading a project's written document into
 // the database. Start with:
 //   php artisan mcp:start docs
@@ -84,6 +93,7 @@ Mcp::web('mcp/mail', MailServer::class)->middleware(AuthenticateRunToken::class.
 Mcp::web('mcp/agents', AgentServer::class)->middleware(AuthenticateRunToken::class.':agents');
 Mcp::web('mcp/messages', MessageServer::class)->middleware(AuthenticateRunToken::class.':messages');
 Mcp::web('mcp/projects', ProjectServer::class)->middleware(AuthenticateRunToken::class.':projects');
+Mcp::web('mcp/stacks', StackServer::class)->middleware(AuthenticateRunToken::class.':stacks');
 Mcp::web('mcp/docs', DocumentServer::class)->middleware(AuthenticateRunToken::class.':docs');
 Mcp::web('mcp/attachments', AttachmentServer::class)->middleware(AuthenticateRunToken::class.':attachments');
 Mcp::web('mcp/questionnaires', QuestionnaireServer::class)->middleware(AuthenticateRunToken::class.':questionnaires');

@@ -113,6 +113,8 @@ function labelFor(options: Option[], value: string): string | undefined {
             <InputError :message="form.errors.goal" />
         </div>
 
+        <slot name="extra" />
+
         <div class="flex items-center gap-2">
             <Button type="submit" :disabled="form.processing">{{
                 submitLabel
