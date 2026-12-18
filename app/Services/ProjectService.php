@@ -14,10 +14,123 @@ use RuntimeException;
 
 class ProjectService
 {
+    /**
+     * Memoized system project, so the fallback does not re-query (or re-create)
+     * on every resolution within a request.
+     */
+    private ?Project $systemProject = null;
+
     public function __construct(
         private ProjectRepository $projects,
         private ProjectStackWriter $stacks,
     ) {}
+
+    /**
+     * The permanent "system" project: the fallback every project-less run lands
+     * on (a project-less run-agent prompt, a mailbox without a project, a context
+     * whose project was deleted). Resolved once; created on first use if missing,
+     * so it exists even before the seeder runs — its directory and a small
+     * CLAUDE.md are written, and the row is flagged `is_system` (which blocks
+     * deletion, see {@see Project::booted()}).
+     *
+     * Creation is idempotent and race-safe: the name is unique, so a losing
+     * concurrent create simply re-reads the winner's row.
+     */
+    public function systemProject(): Project
+    {
+        if ($this->systemProject !== null) {
+            return $this->systemProject;
+        }
+
+        $existing = $this->projects->firstSystem();
+
+        if ($existing !== null) {
+            return $this->systemProject = $existing;
+        }
+
+        return $this->systemProject = $this->createSystemProject();
+    }
+
+    /**
+     * Create the system project row + directory. The directory is made (and a
+     * CLAUDE.md written) before the row, and a unique-name collision from a
+     * concurrent create falls back to re-reading the existing row.
+     */
+    private function createSystemProject(): Project
+    {
+        $name = $this->systemProjectName();
+        $path = $this->pathFor($name);
+
+        $this->createDirectory($path);
+        $this->writeSystemReadme($path);
+
+        try {
+            $project = new Project;
+            $project->forceFill([
+                'name' => $name,
+                'path' => $path,
+                'is_system' => true,
+                'provision_status' => ProjectProvisionStatus::Ready,
+            ]);
+            $this->projects->save($project);
+
+            return $project;
+        } catch (\Throwable $e) {
+            // Lost a race (or the name is already taken): the existing row wins.
+            $existing = $this->projects->firstSystem() ?? $this->projects->findByName($name);
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * The configured system project name, guarded like any other project name so
+     * a misconfiguration cannot escape the projects directory.
+     */
+    public function systemProjectName(): string
+    {
+        $name = trim((string) config('developer-tool.system_project', 'system'));
+
+        if (! $this->isValidName($name)) {
+            throw new RuntimeException("Érvénytelen system_project név a konfigurációban: {$name}");
+        }
+
+        return $name;
+    }
+
+    /**
+     * Write the system project's CLAUDE.md the first time its directory is made,
+     * so the orchestrator knows what this workspace is for. Never overwrites an
+     * existing file (the agents may have added to it).
+     */
+    private function writeSystemReadme(string $path): void
+    {
+        $file = rtrim($path, '/').'/CLAUDE.md';
+
+        if (is_file($file)) {
+            return;
+        }
+
+        file_put_contents($file, <<<'MD'
+        # Rendszerprojekt (system)
+
+        Ez a developer-tool állandó rendszerprojektje. Nem törölhető, és ez a
+        tartalék minden olyan futtatáshoz, amelyhez nincs saját projekt:
+
+        - projekt nélkül indított `run-agent` prompt,
+        - projekt nélküli postafiókba érkező levél,
+        - olyan beszélgetés, amelynek a projektjét időközben törölték.
+
+        Jellemzően innen koordinálja a projektvezető a projekteken átívelő
+        teendőket — például amikor levélben azt kérik, hogy hozzon létre egy új
+        projektet. Új projektet a `create-project` MCP eszközzel lehet létrehozni.
+
+        MD);
+    }
 
     /**
      * Absolute path to the directory that contains the project directories

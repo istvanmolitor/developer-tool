@@ -56,6 +56,7 @@ class MailboxService
         private IncomingEmailRepository $incomingEmails,
         private OutgoingEmailRepository $outgoingEmails,
         private PromptRepository $prompts,
+        private ProjectService $projects,
     ) {}
 
     /**
@@ -83,7 +84,7 @@ class MailboxService
         $mailbox->forceFill(['last_fetched_at' => now(), 'last_uid' => $lastUid ?: null]);
         $this->mailboxes->save($mailbox);
 
-        // Without an agent or project (e.g. one was deleted since) the messages stay unread for later.
+        // Without an agent the messages stay unread for later; a missing project falls back to the system project.
         if ($mailbox->auto_read && $mailbox->canAgentRead()) {
             foreach ($created as $incoming) {
                 $this->sendToAgent($incoming);
@@ -144,7 +145,7 @@ class MailboxService
      * Have the mailbox's agent read the message: queue a prompt run with the
      * message on the mailbox's project and mark the message as read.
      *
-     * @throws RuntimeException When the message was already read or the mailbox has no agent or project.
+     * @throws RuntimeException When the message was already read or the mailbox has no agent (the project falls back to the system project).
      */
     public function sendToAgent(IncomingEmail $incomingEmail, ?User $user = null): PromptRun
     {
@@ -157,11 +158,16 @@ class MailboxService
                 throw new RuntimeException('Ezt a levelet az agent már elolvasta.');
             }
 
-            if ($mailbox->agent === null || $mailbox->project === null) {
-                throw new RuntimeException('A postafiókhoz előbb állíts be agentet és projektet.');
+            if ($mailbox->agent === null) {
+                throw new RuntimeException('A postafiókhoz előbb állíts be agentet.');
             }
 
-            $run = $this->runner->queueAgent($mailbox->project, $mailbox->agent, $this->agentPrompt($mailbox, $locked), $user);
+            // A mailbox without its own project hands the message to the agent on
+            // the permanent system project (e.g. "create a project" requests land
+            // there, where the project manager works).
+            $project = $mailbox->project ?? $this->projects->systemProject();
+
+            $run = $this->runner->queueAgent($project, $mailbox->agent, $this->agentPrompt($mailbox, $locked), $user);
 
             $locked->forceFill(['read_at' => now(), 'prompt_run_id' => $run->id]);
             $this->incomingEmails->save($locked);

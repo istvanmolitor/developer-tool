@@ -17,6 +17,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | System Project
+    |--------------------------------------------------------------------------
+    |
+    | The name (and directory, under projects_path) of the permanent "system"
+    | project. It is seeded automatically, flagged `is_system`, and cannot be
+    | deleted. Every run with no project of its own falls back to it: a
+    | project-less run-agent prompt, a mailbox without a project, or a context
+    | whose own project was deleted. This is the orchestrator's home base — e.g.
+    | where the project manager lands when asked (by mail) to create a project.
+    |
+    */
+
+    'system_project' => env('DEVELOPER_TOOL_SYSTEM_PROJECT', 'system'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Projects Directory — Host View
     |--------------------------------------------------------------------------
     |

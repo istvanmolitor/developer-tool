@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $app_port
  * @property ProjectAppRunStatus $app_run_status
  * @property Carbon|null $app_run_status_checked_at
+ * @property bool $is_system
  */
 class Project extends Model
 {
@@ -62,12 +63,22 @@ class Project extends Model
             // never through a create/update form, so they stay out of $fillable.
             'app_run_status' => ProjectAppRunStatus::class,
             'app_run_status_checked_at' => 'datetime',
+            // The permanent system project's flag; set only by the seeder/service,
+            // so it stays out of $fillable.
+            'is_system' => 'boolean',
         ];
     }
 
     protected static function booted(): void
     {
         static::deleting(function (Project $project): void {
+            // The permanent system project is the fallback for every project-less
+            // run; deleting it would break those. Guard every delete path (the
+            // controller also blocks it earlier, with a friendlier message).
+            if ($project->is_system) {
+                throw new \RuntimeException('A rendszerprojekt nem törölhető.');
+            }
+
             // The project's attachment files are removed here before its rows are
             // cascaded away, so no stored bytes are left orphaned on disk.
             $project->attachments()->each(fn (Attachment $attachment) => $attachment->delete());

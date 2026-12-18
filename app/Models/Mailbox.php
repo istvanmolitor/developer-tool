@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MailEncryption;
+use App\Services\MailboxService;
 use App\Services\Search\SearchService;
 use Database\Factories\MailboxFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -107,11 +108,13 @@ class Mailbox extends Model
     }
 
     /**
-     * Whether an agent and a project are set, so the agent can read the messages.
+     * Whether an agent is set, so it can read the messages. A project is NOT
+     * required: a mailbox without its own project hands messages to the agent on
+     * the permanent system project (see {@see MailboxService::sendToAgent()}).
      */
     public function canAgentRead(): bool
     {
-        return $this->agent_id !== null && $this->project_id !== null;
+        return $this->agent_id !== null;
     }
 
     /**

@@ -41,6 +41,12 @@ interface ProjectRepository extends Repository
     public function findByName(string $name): ?Project;
 
     /**
+     * The permanent system project (the fallback for project-less runs), if it
+     * has been seeded yet.
+     */
+    public function firstSystem(): ?Project;
+
+    /**
      * Resolve a project by name, falling back to a numeric id.
      */
     public function resolveByNameOrId(string $identifier): ?Project;

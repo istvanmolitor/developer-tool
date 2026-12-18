@@ -7,6 +7,7 @@ use App\Models\Mailbox;
 use App\Models\Project;
 use App\Models\PromptRun;
 use App\Services\ClaudePromptRunner;
+use App\Services\ProjectService;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 
@@ -357,19 +358,22 @@ test('a failing process marks the run failed with its error output', function ()
         ->error_output->toContain('boom');
 });
 
-test('a run for a missing project is marked failed without running a process', function () {
+test('a run whose project was deleted falls back to the system project', function () {
+    config(['developer-tool.sandbox.enabled' => false]);
     Process::fake();
 
-    // Deleting the project nulls the run's project_id (null-on-delete), which
-    // is how a run can end up orphaned from the project it was queued against.
+    // Deleting the project nulls the run's project_id (null-on-delete). Rather than
+    // fail, the run now falls back to the permanent system project and executes there.
     $run = PromptRun::factory()->inContext(['project_id' => $this->alpha->id])->create();
     $this->alpha->delete();
     $run->refresh();
 
     app(ClaudePromptRunner::class)->run($run);
 
-    expect($run->fresh()->status)->toBe(PromptRunStatus::Failed);
-    Process::assertNothingRan();
+    $system = app(ProjectService::class)->systemProject();
+
+    expect($run->fresh()->status)->toBe(PromptRunStatus::Completed);
+    Process::assertRan(fn ($process) => $process->path === $system->path);
 });
 
 test('a run stores the claude session id on its context', function () {

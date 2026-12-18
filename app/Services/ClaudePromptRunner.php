@@ -33,10 +33,14 @@ class ClaudePromptRunner
     /**
      * Create a pending prompt run for the given project in a new context — a fresh
      * claude session — and queue it for execution. Returns the freshly created record.
+     *
+     * A null project falls back to the permanent system project (see
+     * {@see ProjectService::systemProject()}), so a run never needs a project of
+     * its own.
      */
-    public function queue(Project $project, string $prompt, ?User $user = null, ?Agent $agent = null): PromptRun
+    public function queue(?Project $project, string $prompt, ?User $user = null, ?Agent $agent = null): PromptRun
     {
-        return $this->queueInContext(AgentContext::start($project, $agent, $user), $prompt);
+        return $this->queueInContext(AgentContext::start($this->projectOrSystem($project), $agent, $user), $prompt);
     }
 
     /**
@@ -47,9 +51,9 @@ class ClaudePromptRunner
      * description — or a generic kickoff — stands in as the task, so the agent's
      * own system prompt drives the work.
      */
-    public function queueAgent(Project $project, Agent $agent, ?string $prompt = null, ?User $user = null): PromptRun
+    public function queueAgent(?Project $project, Agent $agent, ?string $prompt = null, ?User $user = null): PromptRun
     {
-        return $this->queueInContext(AgentContext::start($project, $agent, $user), $prompt);
+        return $this->queueInContext(AgentContext::start($this->projectOrSystem($project), $agent, $user), $prompt);
     }
 
     /**
@@ -84,11 +88,15 @@ class ClaudePromptRunner
     {
         // Read the context fresh: an earlier run of it may have stored the session id since.
         $context = $run->agentContext()->with(['project', 'agent'])->first();
-        $project = $context?->project;
 
-        if ($project === null) {
-            return $this->fail($run, 'A futtatáshoz tartozó projekt már nem létezik.');
+        if ($context === null) {
+            return $this->fail($run, 'A futtatáshoz nincs beszélgetés (context).');
         }
+
+        // A context whose own project was deleted (project_id is null) falls back
+        // to the permanent system project rather than failing — the system project
+        // cannot be deleted, so this always resolves.
+        $project = $context->project ?? $this->projectOrSystem(null);
 
         // In the sandbox, a run executes inside the project's sidecar, so it must
         // be up before we exec into it (this intentionally overrides the
@@ -324,6 +332,16 @@ class ClaudePromptRunner
             ->env($this->environment())
             ->timeout($this->timeout())
             ->run($command);
+    }
+
+    /**
+     * Resolve a project for a run, falling back to the permanent system project
+     * when none is given. Resolved lazily so the runner needs no extra
+     * constructor dependency.
+     */
+    private function projectOrSystem(?Project $project): Project
+    {
+        return $project ?? app(ProjectService::class)->systemProject();
     }
 
     private function fail(PromptRun $run, string $message): PromptRun

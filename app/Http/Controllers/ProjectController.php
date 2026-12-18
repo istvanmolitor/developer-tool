@@ -256,6 +256,15 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
+        // The permanent system project is the fallback for every project-less run,
+        // so it must never be deleted (the model enforces this too, as a safety
+        // net for other delete paths).
+        if ($project->is_system) {
+            $this->toast('A rendszerprojekt nem törölhető.', 'error');
+
+            return back();
+        }
+
         // A running sandbox is stopped on delete — reversible, but no orphaned
         // container should outlive the project record. Addressed by name so the
         // job survives the row's deletion and never resurrects it (plan.md II./7.4).

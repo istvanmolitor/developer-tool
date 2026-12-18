@@ -11,6 +11,7 @@ import {
     History,
     ListTodo,
     Loader2,
+    Lock,
     MessageSquare,
     Paperclip,
     Pencil,
@@ -47,6 +48,7 @@ type Project = {
     is_git_repository: boolean;
     provision_status: ProvisionStatus;
     provision_error: string | null;
+    is_system: boolean;
     container_status: ContainerStatus;
     container_status_checked_at: string | null;
     app_port: number | null;
@@ -236,6 +238,10 @@ function formatDate(value: string | null): string {
             <div class="flex min-w-0 flex-col gap-2">
                 <Heading :title="project.name" />
                 <div class="flex flex-wrap items-center gap-2">
+                    <Badge v-if="project.is_system" variant="secondary">
+                        <Lock />
+                        Rendszerprojekt
+                    </Badge>
                     <Badge v-if="project.is_git_repository" variant="outline">
                         <FolderGit2 />
                         Git
@@ -260,6 +266,7 @@ function formatDate(value: string | null): string {
                     </Link>
                 </Button>
                 <Button
+                    v-if="!project.is_system"
                     variant="ghost"
                     size="sm"
                     class="text-destructive hover:text-destructive"
@@ -474,7 +481,7 @@ function formatDate(value: string | null): string {
                 </CardContent>
             </Card>
 
-            <Card v-if="run_enabled">
+            <Card v-if="run_enabled && !project.is_system">
                 <CardHeader
                     class="flex flex-row items-center justify-between gap-2 space-y-0"
                 >

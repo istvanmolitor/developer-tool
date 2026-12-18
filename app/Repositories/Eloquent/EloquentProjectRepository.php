@@ -40,6 +40,11 @@ class EloquentProjectRepository extends EloquentRepository implements ProjectRep
         return $this->newQuery()->where('name', $name)->first();
     }
 
+    public function firstSystem(): ?Project
+    {
+        return $this->newQuery()->where('is_system', true)->first();
+    }
+
     public function resolveByNameOrId(string $identifier): ?Project
     {
         return $this->newQuery()

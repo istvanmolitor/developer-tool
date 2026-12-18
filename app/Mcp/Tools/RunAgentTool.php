@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\FormatsTasks;
 use App\Services\ClaudePromptRunner;
+use App\Services\ProjectService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -18,11 +19,11 @@ class RunAgentTool extends LoggedTool
 {
     use FormatsTasks;
 
-    public function run(Request $request, ClaudePromptRunner $runner): Response
+    public function run(Request $request, ClaudePromptRunner $runner, ProjectService $projects): Response
     {
         $validated = $request->validate([
             'agent' => ['required', 'string'],
-            'project' => ['required', 'string'],
+            'project' => ['nullable', 'string'],
             'prompt' => ['nullable', 'string', 'min:3', 'max:20000'],
         ]);
 
@@ -32,10 +33,17 @@ class RunAgentTool extends LoggedTool
             return Response::error("Nincs „{$validated['agent']}” nevű agent. Használd a list-agents eszközt a nevekhez.");
         }
 
-        $project = $this->resolveProject($validated['project']);
+        // No project given → the run lands on the permanent system project.
+        $projectName = trim((string) ($validated['project'] ?? ''));
 
-        if ($project === null) {
-            return Response::error("Nincs „{$validated['project']}” nevű projekt. Használd a list-projects eszközt a nevekhez.");
+        if ($projectName === '') {
+            $project = $projects->systemProject();
+        } else {
+            $project = $this->resolveProject($projectName);
+
+            if ($project === null) {
+                return Response::error("Nincs „{$projectName}” nevű projekt. Használd a list-projects eszközt a nevekhez.");
+            }
         }
 
         $run = $runner->queueAgent($project, $agent, $validated['prompt'] ?? null);
@@ -60,8 +68,7 @@ class RunAgentTool extends LoggedTool
                 ->description('Az agent neve (vagy azonosítója). A nevekhez használd a list-agents eszközt.')
                 ->required(),
             'project' => $schema->string()
-                ->description('A projekt neve (vagy azonosítója), amelyen az agent fut. A nevekhez használd a list-projects eszközt.')
-                ->required(),
+                ->description('Opcionális: a projekt neve (vagy azonosítója), amelyen az agent fut. Üresen hagyva a rendszerprojekten (system) fut — ide tartoznak a projekthez még nem köthető feladatok. A nevekhez használd a list-projects eszközt.'),
             'prompt' => $schema->string()
                 ->description('Opcionális: a feladat az agentnek. Üresen hagyva az agent a leírása alapján indul.'),
         ];

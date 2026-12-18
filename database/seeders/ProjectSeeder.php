@@ -18,6 +18,11 @@ class ProjectSeeder extends Seeder
      */
     public function run(ProjectService $projects, DocumentService $document): void
     {
+        // Ensure the permanent system project exists (row + directory) before the
+        // disk import, so it is registered by name and the import skips its folder.
+        $system = $projects->systemProject();
+        $this->command?->info("Rendszerprojekt kész: {$system->name}");
+
         // Register any project directory on disk that is not yet a project.
         $imported = $projects->importFromDisk();
 
