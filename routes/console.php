@@ -37,3 +37,10 @@ Schedule::command('db:backup')
 Schedule::command('projects:sync-container-status')
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+// Keep the public reverse-proxy vhosts in step with which project apps are
+// actually running, catching apps that stopped outside the start/stop buttons.
+// A no-op unless the public project proxy is configured.
+Schedule::command('projects:sync-caddy')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

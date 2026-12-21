@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\ProjectAppRunStatus;
 use App\Models\Project;
+use App\Services\CaddySiteWriter;
 use App\Services\ProjectAppRunner;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -24,23 +25,29 @@ class StartProjectApp implements ShouldQueue
 
     public function __construct(public Project $project) {}
 
-    public function handle(ProjectAppRunner $runner): void
+    public function handle(ProjectAppRunner $runner, CaddySiteWriter $caddy): void
     {
-        if (! $runner->isRunnable($this->project)) {
-            $this->markError();
+        try {
+            if (! $runner->isRunnable($this->project)) {
+                $this->markError();
 
-            return;
+                return;
+            }
+
+            $result = $runner->up($this->project);
+
+            if ($result->failed()) {
+                $this->markError();
+
+                return;
+            }
+
+            $runner->syncStatus($this->project);
+        } finally {
+            // Publish/refresh the project's public subdomain once its run state is
+            // settled (no-op unless the public-proxy is configured).
+            $caddy->sync();
         }
-
-        $result = $runner->up($this->project);
-
-        if ($result->failed()) {
-            $this->markError();
-
-            return;
-        }
-
-        $runner->syncStatus($this->project);
     }
 
     public function failed(?Throwable $exception): void

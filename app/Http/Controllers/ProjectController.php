@@ -82,13 +82,14 @@ class ProjectController extends Controller
             ? app(ProjectSandbox::class)->containerName($project)
             : (string) config('developer-tool.claude.container');
 
-        // The command to open a shell in that container. The sandbox sidecar
-        // (project-runner image) runs as `node` and is addressed by its
-        // container_name with plain `docker exec`; the shared queue worker is a
-        // compose service reached via `docker compose exec` as `sail`.
+        // The command to open a shell in that container. Both the sandbox sidecar
+        // (project-runner image, runs as `node`) and the shared queue worker (runs
+        // as `sail`) are addressed by their real container name with plain
+        // `docker exec`, so the command works from any directory and regardless of
+        // the compose file name (the test server uses compose.prod.yaml).
         $enterCommand = $sandboxEnabled
             ? 'docker exec -it '.$claudeContainer.' bash'
-            : 'docker compose exec -u sail '.$claudeContainer.' bash';
+            : 'docker exec -it -u sail '.$claudeContainer.' bash';
 
         // The project's runnable-app state: whether the feature is on, whether the
         // DevOps agent has produced the run script yet, the allocated port and the
@@ -104,7 +105,7 @@ class ProjectController extends Controller
             'claude_container_command' => $enterCommand,
             'run_enabled' => $runEnabled,
             'app_runnable' => $runnable,
-            'app_url' => $project->app_port !== null ? 'http://localhost:'.$project->app_port : null,
+            'app_url' => $project->appUrl(),
         ]);
     }
 

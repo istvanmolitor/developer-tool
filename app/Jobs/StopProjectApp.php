@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\ProjectAppRunStatus;
 use App\Models\Project;
+use App\Services\CaddySiteWriter;
 use App\Services\ProjectAppRunner;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -24,26 +25,32 @@ class StopProjectApp implements ShouldQueue
 
     public function __construct(public Project $project) {}
 
-    public function handle(ProjectAppRunner $runner): void
+    public function handle(ProjectAppRunner $runner, CaddySiteWriter $caddy): void
     {
-        if (! $runner->isRunnable($this->project)) {
-            $this->project->forceFill([
-                'app_run_status' => ProjectAppRunStatus::Stopped,
-                'app_run_status_checked_at' => now(),
-            ])->save();
+        try {
+            if (! $runner->isRunnable($this->project)) {
+                $this->project->forceFill([
+                    'app_run_status' => ProjectAppRunStatus::Stopped,
+                    'app_run_status_checked_at' => now(),
+                ])->save();
 
-            return;
+                return;
+            }
+
+            $result = $runner->down($this->project);
+
+            if ($result->failed()) {
+                $this->markError();
+
+                return;
+            }
+
+            $runner->syncStatus($this->project);
+        } finally {
+            // Drop the project's public subdomain once it's no longer running
+            // (no-op unless the public-proxy is configured).
+            $caddy->sync();
         }
-
-        $result = $runner->down($this->project);
-
-        if ($result->failed()) {
-            $this->markError();
-
-            return;
-        }
-
-        $runner->syncStatus($this->project);
     }
 
     public function failed(?Throwable $exception): void

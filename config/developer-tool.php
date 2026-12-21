@@ -148,11 +148,15 @@ return [
         // directory instead of $HOME/.claude — the way to point the headless runs
         // at a specific account (e.g. the dh.hu team login in ~/.claude-dh).
         'config_dir' => env('DEVELOPER_TOOL_CLAUDE_CONFIG_DIR') ?: env('CLAUDE_CONFIG_DIR'),
-        // The container the non-sandboxed claude runs in (the queue worker).
-        // Shown on the project page so you know where to `docker compose exec`
-        // (e.g. to re-login). With the sandbox on, each project runs claude in
-        // its own `sandbox-<slug>` sidecar instead, so this is not used.
-        'container' => env('DEVELOPER_TOOL_CLAUDE_CONTAINER', 'queue'),
+        // The NAME of the Docker container the non-sandboxed claude runs in (the
+        // queue worker). Shown on the project page so you know where to
+        // `docker exec` (e.g. to re-login). It is the real container name — not a
+        // compose service — so the displayed command works from any directory and
+        // regardless of the compose file name (e.g. compose.prod.yaml on the test
+        // server, where this is `developer-tool-laravel.test-1`). With the sandbox
+        // on, each project runs claude in its own `sandbox-<slug>` sidecar
+        // instead, so this is not used.
+        'container' => env('DEVELOPER_TOOL_CLAUDE_CONTAINER', 'developer-tool-queue-1'),
         // The Docker named volume that holds the shared claude login/config
         // (mounted at /home/sail/.claude in the web+queue containers). Every
         // sandbox sidecar mounts THIS SAME volume at /claude-config, so all runs
@@ -236,6 +240,25 @@ return [
         'agent' => env('DEVELOPER_TOOL_RUN_AGENT', 'devops'),
         // The run entrypoint the platform invokes in the project directory.
         'script' => env('DEVELOPER_TOOL_RUN_SCRIPT', 'run.sh'),
+
+        // Public access to a running project app. When a base domain is set, the
+        // "Open app" link (and the reverse proxy) use a per-project subdomain
+        // `<project-slug>.<base-domain>` instead of `http://localhost:<port>`
+        // (which only works on the machine running docker). Unset locally, so the
+        // link falls back to localhost; set on the test/prod server behind Caddy.
+        'public_base_domain' => env('DEVELOPER_TOOL_PUBLIC_BASE_DOMAIN'),
+        'public_scheme' => env('DEVELOPER_TOOL_PUBLIC_SCHEME', 'https'),
+        // Where the platform writes the generated Caddy vhost file (one `import`ed
+        // file listing every running project app). The queue worker's view of the
+        // path; Caddy mounts the same directory and imports *.caddy from it. Unset
+        // disables the whole public-proxy mechanism (local dev).
+        'caddy_sites_path' => env('DEVELOPER_TOOL_CADDY_SITES_PATH'),
+        // How Caddy reaches a project app: the apps publish on host ports, so
+        // Caddy (a container) proxies to the host gateway on that port.
+        'caddy_proxy_host' => env('DEVELOPER_TOOL_CADDY_PROXY_HOST', 'host.docker.internal'),
+        // The Caddy container name the worker tells to reload after rewriting the
+        // vhost file (`docker exec <name> caddy reload`).
+        'caddy_container' => env('DEVELOPER_TOOL_CADDY_CONTAINER', 'developer-tool-caddy-1'),
     ],
 
     /*

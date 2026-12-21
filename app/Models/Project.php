@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * The enum- and date-cast attributes, typed for static analysis (the model uses
@@ -199,6 +200,38 @@ class Project extends Model
     public function getRouteKeyName(): string
     {
         return 'name';
+    }
+
+    /**
+     * URL-safe identifier derived from the name — the same slug the sandbox and
+     * public-proxy subdomain use (`sandbox-<slug>`, `<slug>.<base-domain>`).
+     */
+    public function slug(): string
+    {
+        return Str::slug($this->name);
+    }
+
+    /**
+     * Where a human opens the running app. With a public base domain configured
+     * (test/prod behind Caddy) this is the per-project subdomain served by the
+     * reverse proxy; otherwise it's the host-published port, which only works on
+     * the machine running docker (local dev). Null when no app port is allocated.
+     */
+    public function appUrl(): ?string
+    {
+        if ($this->app_port === null) {
+            return null;
+        }
+
+        $base = config('developer-tool.run.public_base_domain');
+
+        if (is_string($base) && $base !== '') {
+            $scheme = (string) config('developer-tool.run.public_scheme', 'https');
+
+            return $scheme.'://'.$this->slug().'.'.$base.'/';
+        }
+
+        return 'http://localhost:'.$this->app_port;
     }
 
     /**

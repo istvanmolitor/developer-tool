@@ -1,7 +1,7 @@
 # Production-ish compose for the test VPS (molitoristvan.dunahousedev.com).
 # Same custom PHP 8.5 image as compose.yaml, but WITHOUT Elasticsearch
 # (SEARCH_DRIVER=collection) and without the Vite dev port. The app container's
-# supervisord already runs php serve + scheduler + queue worker.
+# supervisord runs php serve + scheduler + queue worker (supervisord-prod.conf).
 #
 # TLS is terminated by the `caddy` service, which owns host ports 80/443 and
 # reverse-proxies to laravel.test:80 (so the app container is NOT published on
@@ -9,6 +9,11 @@
 # Cloudflare's "Full" SSL mode expects on the origin. The app is reached only
 # through Cloudflare -> Caddy (https), so X-Forwarded-Proto=https reaches
 # Laravel and APP_URL=https URLs are generated correctly.
+#
+# Per-project Claude sandbox is ENABLED here (see memory). The single app
+# container is the DooD host: it mounts the docker socket + /sandbox-state and its
+# sail user is in the host docker group (GID 983), and it runs the one queue
+# worker that drives the project sandbox sidecars.
 services:
     laravel.test:
         build:
@@ -23,11 +28,30 @@ services:
         environment:
             WWWUSER: '${WWWUSER:-1000}'
             LARAVEL_SAIL: 1
+            # Keep the whole claude config (account, token, projects) in one dir so
+            # the single claude-config volume persists it — and so the sandbox
+            # sidecars, which mount that same volume at /claude-config, share this
+            # exact login live (no per-project credential copy can go stale).
+            CLAUDE_CONFIG_DIR: /home/sail/.claude
         volumes:
             - '.:/var/www/html'
             - '${DEVELOPER_TOOL_PROJECTS_HOST_PATH:-../projects}:/projects'
-            - '${HOME}/.claude:/home/sail/.claude'
+            # Shared claude login lives in a docker volume (not a host bind), so the
+            # project sandbox sidecars can mount the very same volume at /claude-config.
+            - 'developer-tool_claude-config:/home/sail/.claude'
             - '${HOME}/.claude.json:/home/sail/.claude.json'
+            # Docker-out-of-Docker: the queue worker (run by supervisord in this
+            # container) drives the host daemon to start/stop project sandbox
+            # sidecars. The image's sail user is in the host docker group (GID 983).
+            - '/var/run/docker.sock:/var/run/docker.sock'
+            # Per-project sandbox state (generated compose overlay) the project
+            # containers never see.
+            - '${DEVELOPER_TOOL_SANDBOX_STATE_HOST_PATH:-../sandbox-state}:/sandbox-state'
+            # Prod supervisord that DOES run the queue worker here (the baked image
+            # config is queue-less, for the local split where a separate `queue`
+            # service owns the worker; this single-container server has no such
+            # service, so the worker must run here).
+            - './docker/8.5/supervisord-prod.conf:/etc/supervisor/conf.d/supervisord.conf'
         networks:
             - sail
         depends_on:
@@ -39,8 +63,16 @@ services:
         ports:
             - '80:80'
             - '443:443'
+        # Project apps publish on host ports; Caddy proxies a project's public
+        # subdomain to the host gateway on that port, so it needs host.docker.internal.
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
         volumes:
             - './docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro'
+            # Generated per-project vhosts (one block per running app). The queue
+            # worker writes this directory (its view: /sandbox-state/caddy); Caddy
+            # imports *.caddy from it. Same host dir, two mount points.
+            - '${DEVELOPER_TOOL_SANDBOX_STATE_HOST_PATH:-../sandbox-state}/caddy:/etc/caddy/sites'
             - 'caddy-data:/data'
             - 'caddy-config:/config'
         networks:
@@ -97,3 +129,8 @@ volumes:
         driver: local
     caddy-config:
         driver: local
+    # The shared claude login volume (created out-of-band and populated from the
+    # old host-bind login). External so compose uses this exact name — the same
+    # name the generated sandbox sidecar compose references.
+    developer-tool_claude-config:
+        external: true
